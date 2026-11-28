@@ -24,6 +24,12 @@ included: [NAS-SETUP.md](NAS-SETUP.md) shows the Docker setup, and since 1.2 the
 - **Alerts and automations only run while Hallow Home runs** (it can start with Windows, in the tray). For anything that must work
   with the PC off, make an automation in Home Assistant itself.
 
+## What's new in 1.3
+
+- A cleaner, calmer look matching Hallow Hub 2.28: page tabs on top instead of the side list (Setup and Settings are the
+  two icons on the right), device cards without frames and with their state as a clear pill, rounded camera tiles, quiet
+  buttons, one accent button per page, slim scroll bars - in light and dark. Nothing else changed.
+
 ## What's new in 1.2
 
 - **Guided setup** (the new Setup page): three steps, each can be skipped, and the list always shows what's still missing.

@@ -161,7 +161,7 @@ namespace HallowHome.Tests
             ha.OfferWebRtc = true; ha.OfferHls = true; done = false; c.ProbeBridge(() => done = true); PumpUntil(() => done, 8000);
 
             var w = new MainWindow(c); OffScreen(w); w.Show(); w.Show("cameras");
-            Ok(TileCount(w) == 4 && All<TextBlock>(w).Any(t => t.Text == "1 / 2  "), "2\u00D72: four tiles, page 1 of 2 (" + TileCount(w) + ")");
+            Ok(TileCount(w) == 4 && All<TextBlock>(w).Any(t => t.Text == "1 / 2"), "2\u00D72: four tiles, page 1 of 2 (" + TileCount(w) + ")");
             PumpUntil(() => All<Image>(w).Count(i => i.Source is BitmapSource && ((BitmapSource)i.Source).PixelWidth == 320) >= 3, 12000);
             Ok(w.Feeds.Count() == 3 && w.Players.Count() == 0, "auto in the grid: Home Assistant's MJPEG for the 3 online tiles (" + w.Feeds.Count() + "), no browser players");
             Click(w, "Next"); Ok(TileCount(w) == 1, "Next: the fifth camera on page 2");

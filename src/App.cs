@@ -19,14 +19,14 @@ using WF = System.Windows.Forms;
 [assembly: AssemblyTitle("Hallow Home")]
 [assembly: AssemblyProduct("Hallow Home")]
 [assembly: AssemblyDescription("Your smart-home and pet devices through Home Assistant, the Hallow way")]
-[assembly: AssemblyVersion("1.2.0.0")]
-[assembly: AssemblyFileVersion("1.2.0.0")]
+[assembly: AssemblyVersion("1.3.0.0")]
+[assembly: AssemblyFileVersion("1.3.0.0")]
 
 namespace HallowHome
 {
     public static class Program
     {
-        public const string Version = "1.2";
+        public const string Version = "1.3";
         [DllImport("user32.dll")] static extern bool SetProcessDpiAwarenessContext(IntPtr v);
 
         [STAThread]
@@ -81,6 +81,8 @@ namespace HallowHome
                 var c = new Controller(true, true); c.SnapSetup(false);
                 var w = new MainWindow(c);
                 foreach (var p in MainWindow.Pages) { w.Show(p[0]); Snap.Save(w, Path.Combine(dir, p[0] + sfx + ".png"), 1200, 800); }
+                // 1.3: the narrowest the window goes (MinWidth): the tabs must still fit
+                foreach (var p in new[] { "dashboard", "pets", "settings" }) { w.Show(p); Snap.Save(w, Path.Combine(dir, p + "-narrow" + sfx + ".png"), w.MinWidth, 800); }
                 w.ShowCamera("camera.front_door"); Snap.Save(w, Path.Combine(dir, "camera-single" + sfx + ".png"), 1200, 800);
                 // trouble: a jam, low water, the pump stopped, low intake
                 var c2 = new Controller(true, true); c2.SnapSetup(true);

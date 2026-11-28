@@ -3,6 +3,10 @@ HALLOW HOME - your smart-home and pet devices through Home Assistant
 One private app for a Petlibro feeder and fountain, Wyze cameras and an honest Wyze Lock Bolt card,
 with smarter alerts. Home Assistant runs on your NAS and is NOT included - see NAS-SETUP.md.
 
+WHAT'S NEW IN 1.3
+- A cleaner, calmer look matching Hallow Hub 2.28: page tabs on top, calm device cards with a clear
+  state, rounded camera tiles, quiet buttons and slim scroll bars - in light and dark.
+
 WHAT'S NEW IN 1.2
 - Setup page: a guided setup for Home Assistant (test the address, the exact token clicks, test again),
   the cameras (a ready-to-paste docker-wyze-bridge snippet for Synology Container Manager - your Wyze

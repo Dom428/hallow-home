@@ -144,15 +144,16 @@ namespace HallowHome
             { "#14101B", LightBg }, { "#110E17", LightPanel }, { "#1C1726", LightPanel }, { "#221C2E", LightPanel2 }, { "#120E18", LightPanel },
             { "#3A3248", LightLine }, { "#2A2336", "#E6E0EF" }, { "#1E1829", LightPanel }, { "#463C58", LightHoverLine }, { "#ECE8F4", LightText },
             { "#D6D0E2", LightNav }, { "#9790A8", LightMuted }, { "#6E6684", "#8A8298" }, { "#A98BE0", LilacText }, { "#6E5A96", LightHoverLine },
-            { "#6ED28C", LightGreenText }, { "#F0BE5A", LightAmberText }, { "#E05A64", LightRed }, { "#2E2640", "#E4DCF3" }, { "#5AB4F0", "#2F65A8" } }; } }
+            { "#6ED28C", LightGreenText }, { "#F0BE5A", LightAmberText }, { "#E05A64", LightRed }, { "#2E2640", "#E4DCF3" }, { "#5AB4F0", "#2F65A8" },
+            { "#55496A", LightHoverLine }, { "#58566A", "#C3BBD2" }, { "#CDCAD6", "#FFFFFF" } }; } }
 
         // the light dictionary: accent text / lines -> the darkened accent, the Accent button filled, no glows, then the value swap
         public static string LightTheme(string xaml, string accent)
         {
             var ta = TextAccent(accent ?? Accent.Default); var fill = LightFill(accent ?? Accent.Default);
-            xaml = xaml.Replace("<GradientStop Color=\"#47F07820\" Offset=\"0\"/><GradientStop Color=\"#24F07820\" Offset=\"1\"/>", "<GradientStop Color=\"{FILL}\" Offset=\"0\"/><GradientStop Color=\"{FILL}\" Offset=\"1\"/>")
-                       .Replace("<Setter Property=\"Foreground\" Value=\"#F59A50\"/>", "<Setter Property=\"Foreground\" Value=\"{FILLTEXT}\"/>")
-                       .Replace("<GradientStop Color=\"#33F07820\" Offset=\"0\"/><GradientStop Color=\"#00F07820\" Offset=\"1\"/>", "<GradientStop Color=\"{PANEL2}\" Offset=\"0\"/><GradientStop Color=\"#00{PANEL2HEX}\" Offset=\"1\"/>");
+            // 1.3: the Accent button is filled with AccentFill, its text is OnAccent
+            xaml = xaml.Replace("<SolidColorBrush x:Key=\"AccentFill\" Color=\"#F07820\"/>", "<SolidColorBrush x:Key=\"AccentFill\" Color=\"{FILL}\"/>")
+                       .Replace("<SolidColorBrush x:Key=\"OnAccent\" Color=\"#1A0E04\"/>", "<SolidColorBrush x:Key=\"OnAccent\" Color=\"{FILLTEXT}\"/>");
             xaml = Regex.Replace(xaml, "(Property=\"(?:CaretBrush|BorderBrush|Foreground)\" Value=\")#(?:F07820|F59A50)\"", "${1}" + ta + "\"", RegexOptions.IgnoreCase);
             xaml = Regex.Replace(xaml, "((?:Stroke|BorderBrush|Fill)=\")#F07820\"", "${1}" + ta + "\"", RegexOptions.IgnoreCase);
             xaml = Regex.Replace(xaml, "(<SolidColorBrush x:Key=\"(?:AccentBrush|AccentText|CheckedLine)\" Color=\")#F07820\"", "${1}" + ta + "\"");
@@ -160,7 +161,7 @@ namespace HallowHome
             xaml = Regex.Replace(xaml, "(<DropShadowEffect [^>]*?Opacity=\")[0-9.]+\"", "${1}0\"");
             var map = Map;
             for (int i = 0; i < map.GetLength(0); i++) xaml = Regex.Replace(xaml, Regex.Escape(map[i, 0]) + "(?![0-9A-Fa-f])", map[i, 1], RegexOptions.IgnoreCase);
-            return xaml.Replace("{FILL}", fill).Replace("{FILLTEXT}", FillText(fill)).Replace("{PANEL2}", LightPanel2).Replace("{PANEL2HEX}", LightPanel2.Substring(1));
+            return xaml.Replace("{FILL}", fill).Replace("{FILLTEXT}", FillText(fill));
         }
     }
 }

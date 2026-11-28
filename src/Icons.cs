@@ -29,6 +29,7 @@ namespace HallowHome
             { "Edit", "pen" }, { "Delete", "trash" }, { "Add a meal", "plus" }, { "Change", "check" }, { "All cameras", "table-cells" }, { "Open setup", "wand-magic-sparkles" },
             { "Try Demo mode", "flask" }, { "Leave Demo mode", "xmark" }, { "Changed the filter today", "filter" }, { "Cleaned it today", "droplet" }, { "Update the snippet", "arrows-rotate" },
             { "Open Home Assistant's profile page", "link" }, { "2×2", "table-cells-large" }, { "3×3", "table-cells" },
+            { "Setup", "wand-magic-sparkles" }, { "Settings", "gear" }, { "Change…", "pen" }, { "Why?", "circle-info" },
         };
         static readonly string[][] Prefixes = { new[] { "Update to", "download" }, new[] { "Feed", "bowl-food" }, new[] { "Remove", "xmark" }, new[] { "Turn", "bolt" } };
         public static string ForLabel(string label)

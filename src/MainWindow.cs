@@ -1,5 +1,6 @@
-﻿// Hallow Home main window: the page list on the left (Dashboard, Pets, Cameras, Lock, Alerts, Automations, Devices, Settings), the
-// open page, and a status line. Pages are rebuilt when the Controller says something changed (camera tiles keep streaming).
+﻿// Hallow Home main window (1.3, the modern Hallow look): page tabs on top (Dashboard, Pets, Cameras, Lock, Alerts, Automations,
+// Devices), Setup and Settings as the two icon buttons on the right, the open page, and a slim status line. Pages are rebuilt when
+// the Controller says something changed (camera tiles keep streaming).
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
@@ -19,7 +20,7 @@ namespace HallowHome
     {
         readonly Controller c;
         string page = "dashboard", camera;
-        readonly Dictionary<string, Button> nav = new Dictionary<string, Button>();
+        readonly Dictionary<string, ToggleButton> nav = new Dictionary<string, ToggleButton>();
         Border content; TextBlock sayText, meter; Button updateBtn; DispatcherTimer sayTimer, rebuildTimer;
         public bool Exiting;
         public static readonly string[][] Pages = {
@@ -58,40 +59,46 @@ namespace HallowHome
         public void Rebuild()
         {
             Ui.Restyle(this); Ui.TitleBar(this);
-            var root = new Grid();
-            root.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(212) });
-            root.ColumnDefinitions.Add(new ColumnDefinition());
-            var side = new DockPanel { Background = Ui.R("Side"), LastChildFill = false };
-            var head = new StackPanel { Margin = new Thickness(16, 18, 16, 18) };
-            head.Children.Add(Ui.Header("HOME", 18));
-            head.Children.Add(Ui.Muted("Pets, cameras and more, through Home Assistant", 11.5, 0));
-            DockPanel.SetDock(head, Dock.Top); side.Children.Add(head);
+            var root = new DockPanel();
+            // the top bar: the name, the page tabs, and on the right an update (when there is one), Setup and Settings
+            var top = new DockPanel { Height = 56 };
+            var logo = Ui.Header("HOME", 16); logo.Margin = new Thickness(20, 0, 16, 0); logo.VerticalAlignment = VerticalAlignment.Center; logo.ToolTip = "Pets, cameras and more, through Home Assistant";
+            DockPanel.SetDock(logo, Dock.Left); top.Children.Add(logo);
             nav.Clear();
-            foreach (var p in Pages)
+            var right = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(8, 0, 14, 0) };
+            updateBtn = Ui.Btn("Update", () => c.InstallUpdate(), true); updateBtn.Visibility = c.PendingUpdate == null ? Visibility.Collapsed : Visibility.Visible; updateBtn.Margin = new Thickness(0, 0, 8, 0);
+            if (c.PendingUpdate != null) updateBtn.Content = "Update to v" + c.PendingUpdate.Version.ToString(2);
+            right.Children.Add(updateBtn);
+            foreach (var id in new[] { "setup", "settings" })
+            {
+                var p = Pages.First(x => x[0] == id); var pid = id;
+                var b = new ToggleButton { Style = Ui.S("Ghost"), Content = p[1], Tag = "icon", ToolTip = p[1], Width = 36, Height = 36, Padding = new Thickness(0), Margin = new Thickness(2, 0, 0, 0) };
+                b.Click += (s, e) => Show(pid);
+                right.Children.Add(b); nav[id] = b;
+            }
+            DockPanel.SetDock(right, Dock.Right); top.Children.Add(right);
+            var tabs = new StackPanel { Orientation = Orientation.Horizontal, ClipToBounds = true };
+            foreach (var p in Pages.Where(x => x[0] != "setup" && x[0] != "settings"))
             {
                 var id = p[0];
-                var b = new Button { Style = Ui.S("Nav"), Content = Icons.WithText(p[2], p[1], 14, Ui.R("Text")), Margin = new Thickness(8, 0, 8, 0) };
+                var b = new ToggleButton { Style = Ui.S("Tab"), Content = p[1] };
                 b.Click += (s, e) => Show(id);
-                DockPanel.SetDock(b, Dock.Top); side.Children.Add(b); nav[id] = b;
+                tabs.Children.Add(b); nav[id] = b;
             }
-            var foot = new StackPanel { Margin = new Thickness(16, 0, 16, 14) };
-            updateBtn = Ui.Btn("Update", () => c.InstallUpdate(), true); updateBtn.Visibility = c.PendingUpdate == null ? Visibility.Collapsed : Visibility.Visible; updateBtn.HorizontalAlignment = HorizontalAlignment.Left; updateBtn.Margin = new Thickness(0, 0, 0, 10);
-            if (c.PendingUpdate != null) updateBtn.Content = "Update to v" + c.PendingUpdate.Version.ToString(2);
-            foot.Children.Add(updateBtn);
-            foot.Children.Add(Ui.Muted("v" + Program.Version + " · Home Assistant backend", 11, 0));
-            DockPanel.SetDock(foot, Dock.Bottom); side.Children.Add(foot);
-            root.Children.Add(side);
-            root.Children.Add(new Border { Width = 1, Background = Ui.R("Line"), HorizontalAlignment = HorizontalAlignment.Right });
-            var right = new DockPanel(); Grid.SetColumn(right, 1);
-            var bar = new DockPanel { Background = Ui.R("Side"), Height = 28 };
-            meter = new TextBlock { FontFamily = Ui.Mono, FontSize = 11, Foreground = Ui.R("Muted"), VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 14, 0) };
+            top.Children.Add(tabs);
+            var topWrap = new Border { Child = top, BorderBrush = Ui.R("LineDim"), BorderThickness = new Thickness(0, 0, 0, 1) };
+            DockPanel.SetDock(topWrap, Dock.Top); root.Children.Add(topWrap);
+            // the slim status line: what just happened on the left, the connection on the right
+            var bar = new DockPanel { Height = 28 };
+            var ver = Ui.Muted("v" + Program.Version, 11, 0); ver.Foreground = Ui.R("Faint"); ver.VerticalAlignment = VerticalAlignment.Center; ver.Margin = new Thickness(14, 0, 16, 0);
+            DockPanel.SetDock(ver, Dock.Right); bar.Children.Add(ver);
+            meter = new TextBlock { FontSize = 11, Foreground = Ui.R("Muted"), VerticalAlignment = VerticalAlignment.Center };
             DockPanel.SetDock(meter, Dock.Right); bar.Children.Add(meter);
-            sayText = new TextBlock { FontSize = 12, Foreground = Ui.R("TextSoft"), VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(14, 0, 0, 0), TextTrimming = TextTrimming.CharacterEllipsis };
+            sayText = new TextBlock { FontSize = 11.5, Foreground = Ui.R("TextSoft"), VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(20, 0, 12, 0), TextTrimming = TextTrimming.CharacterEllipsis };
             bar.Children.Add(sayText);
-            var barWrap = new Border { BorderBrush = Ui.R("Line"), BorderThickness = new Thickness(0, 1, 0, 0), Child = bar };
-            DockPanel.SetDock(barWrap, Dock.Bottom); right.Children.Add(barWrap);
-            content = new Border(); right.Children.Add(content);
-            root.Children.Add(right);
+            var barWrap = new Border { BorderBrush = Ui.R("LineDim"), BorderThickness = new Thickness(0, 1, 0, 0), Child = bar };
+            DockPanel.SetDock(barWrap, Dock.Bottom); root.Children.Add(barWrap);
+            content = new Border(); root.Children.Add(content);
             Content = root;
             Show(page);
         }
@@ -105,10 +112,11 @@ namespace HallowHome
         public void Show(string id)
         {
             var p = PageId(id) ?? "dashboard"; if (p != "cameras" || page != "cameras") camera = null; page = p;
-            foreach (var kv in nav) kv.Value.Tag = kv.Key == page ? "on" : null;
+            MarkTab();
             BuildPage();
         }
-        public void ShowCamera(string id) { camera = id; page = "cameras"; foreach (var kv in nav) kv.Value.Tag = kv.Key == page ? "on" : null; BuildPage(); }
+        void MarkTab() { foreach (var kv in nav) kv.Value.IsChecked = kv.Key == page; }
+        public void ShowCamera(string id) { camera = id; page = "cameras"; MarkTab(); BuildPage(); }
         public void GameChanged() { if (c.Game != null) StopFeeds(); BuildPage(); }
         public void AskFeed()
         {
@@ -145,8 +153,8 @@ namespace HallowHome
         void UpdateMeter()
         {
             if (meter == null) return;
-            var st = c.Connected ? (c.Live ? "HOME ASSISTANT · LIVE" : "HOME ASSISTANT · POLLING") : c.Connecting ? "CONNECTING" : c.Configured ? "NOT CONNECTED" : "NOT SET UP";
-            meter.Text = st + "   " + c.Entities.Count + " entities   " + (c.Active.Count == 0 ? "all fine" : c.Active.Count + " alert" + (c.Active.Count == 1 ? "" : "s")) + (c.Game != null ? "   game: quiet" : "");
+            var st = c.Connected ? (c.Live ? "Home Assistant · live" : "Home Assistant · polling") : c.Connecting ? "Connecting" : c.Configured ? "Not connected" : "Not set up";
+            meter.Text = st + "  ·  " + c.Entities.Count + " entities  ·  " + (c.Active.Count == 0 ? "all fine" : c.Active.Count + " alert" + (c.Active.Count == 1 ? "" : "s")) + (c.Game != null ? "  ·  game: quiet" : "");
         }
 
         // ---- page building blocks
@@ -162,22 +170,23 @@ namespace HallowHome
         }
         static StackPanel PageBody(string title, string sub)
         {
-            var sp = new StackPanel { Margin = new Thickness(26, 20, 26, 24), Tag = "page" };
-            sp.Children.Add(Ui.T(title, 22, true, null, 2));
-            if (sub != null) sp.Children.Add(Ui.Muted(sub, 12.5, 16));
+            var sp = new StackPanel { Margin = new Thickness(24, 22, 24, 24), Tag = "page" };
+            sp.Children.Add(Ui.T(title, 24, true, null, sub != null ? 4 : 16));
+            if (sub != null) sp.Children.Add(Ui.Muted(sub, 12.5, 18));
             return sp;
         }
-        static TextBlock Section(string text) { var t = Ui.Caps(text, 11); t.Margin = new Thickness(0, 16, 0, 8); return t; }
+        static TextBlock Section(string text) { var t = Ui.Caps(text, 11); t.Margin = new Thickness(0, 24, 0, 10); return t; }
         static FrameworkElement KV(string k, FrameworkElement v, double kw = 150)
         {
             var g = new Grid { Margin = new Thickness(0, 3, 0, 3) };
             g.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(kw) }); g.ColumnDefinitions.Add(new ColumnDefinition());
-            g.Children.Add(Ui.Muted(k, 12.5)); Grid.SetColumn(v, 1); g.Children.Add(v); return g;
+            var key = Ui.Muted(k, 12.5); if (v is Control) key.VerticalAlignment = VerticalAlignment.Center;   // next to a field: centred on it
+            g.Children.Add(key); Grid.SetColumn(v, 1); g.Children.Add(v); return g;
         }
         static FrameworkElement KV(string k, string v, string note = null, string color = null, double kw = 150)
         {
             var t = new TextBlock { TextWrapping = TextWrapping.Wrap };
-            t.Inlines.Add(new System.Windows.Documents.Run(v ?? "-") { FontFamily = Ui.Mono, FontSize = 12.5, Foreground = color != null ? Ui.R(color) : Ui.R("Text") });
+            t.Inlines.Add(new System.Windows.Documents.Run(v ?? "-") { FontSize = 13, FontWeight = FontWeights.SemiBold, Foreground = color != null ? Ui.R(color) : Ui.R("Text") });
             if (note != null) t.Inlines.Add(new System.Windows.Documents.Run("   " + note) { FontSize = 11.5, Foreground = Ui.R("Muted") });
             return KV(k, t, kw);
         }
@@ -189,10 +198,15 @@ namespace HallowHome
         }
         ToggleButton Chip(string label, bool on, Action click)
         {
-            var t = new ToggleButton { Content = label, Style = Ui.S("Chip"), Margin = new Thickness(0, 0, 6, 6), IsChecked = on };
+            var t = new ToggleButton { Content = label, Style = Ui.S("Pill"), Margin = new Thickness(0, 0, 4, 6), IsChecked = on };
             t.Click += (s, e) => click(); return t;
         }
-        static WrapPanel Wrap(params UIElement[] items) { var w = new WrapPanel { Margin = new Thickness(0, 6, 0, 0) }; foreach (var i in items) w.Children.Add(i); return w; }
+        static WrapPanel Wrap(params UIElement[] items)
+        {
+            var w = new WrapPanel { Margin = new Thickness(0, 6, 0, 0) };
+            foreach (var i in items) { var fe = i as FrameworkElement; if (fe != null) fe.VerticalAlignment = VerticalAlignment.Center; w.Children.Add(i); }
+            return w;
+        }
         static FrameworkElement Bar(double? pct, string color, double width = 160)
         {
             var g = new Grid { Width = width, Height = 8, VerticalAlignment = VerticalAlignment.Center, HorizontalAlignment = HorizontalAlignment.Left };
@@ -200,12 +214,20 @@ namespace HallowHome
             if (pct != null) g.Children.Add(new Border { Background = Ui.R(color), CornerRadius = new CornerRadius(4), Width = Math.Max(4, width * Math.Min(100, Math.Max(0, pct.Value)) / 100.0), HorizontalAlignment = HorizontalAlignment.Left });
             return g;
         }
-        static FrameworkElement Head(string icon, string title, string sub, string dotColor)
+        // a card's head: the device's icon on a soft tile, its name, a muted second line, and its state as a pill (on the right)
+        static FrameworkElement Head(string icon, string title, string sub, string dotColor, string iconColor = null)
         {
-            var d = new DockPanel { Margin = new Thickness(0, 0, 0, 10) };
-            var ic = Icons.Make(icon, 20, Ui.R("AccentBrush")); ic.Margin = new Thickness(0, 0, 12, 0); ic.VerticalAlignment = VerticalAlignment.Top; d.Children.Add(ic);
-            if (dotColor != null) { var pc = dotColor.Split('|'); var p = Ui.Pill(pc.Length > 1 ? pc[1] : pc[0] == "Green" ? "Online" : "Offline", pc[0], pc[0] + "Bg"); DockPanel.SetDock(p, Dock.Right); d.Children.Add(p); }
-            var sp = new StackPanel(); sp.Children.Add(new TextBlock { Text = title, FontSize = 16, FontWeight = FontWeights.SemiBold, FontFamily = Ui.Head });
+            var d = new DockPanel { Margin = new Thickness(0, 0, 0, 14) };
+            var ic = Icons.Make(icon, 16, Ui.R(iconColor ?? "TextSoft")); ic.HorizontalAlignment = HorizontalAlignment.Center; ic.VerticalAlignment = VerticalAlignment.Center;
+            var tile = new Border { Width = 36, Height = 36, CornerRadius = new CornerRadius(8), Background = Ui.R("PanelHi"), Child = ic, Margin = new Thickness(0, 0, 12, 0), VerticalAlignment = VerticalAlignment.Top };
+            d.Children.Add(tile);
+            if (dotColor != null)
+            {
+                var pc = dotColor.Split('|'); var p = Ui.Pill(pc.Length > 1 ? pc[1] : pc[0] == "Green" ? "Online" : "Offline", pc[0], pc[0] + "Bg");
+                p.VerticalAlignment = VerticalAlignment.Top; p.Margin = new Thickness(8, 2, 0, 0); DockPanel.SetDock(p, Dock.Right); d.Children.Add(p);
+            }
+            var sp = new StackPanel { VerticalAlignment = sub == null ? VerticalAlignment.Center : VerticalAlignment.Top };
+            sp.Children.Add(new TextBlock { Text = title, FontSize = 15, FontWeight = FontWeights.SemiBold, TextWrapping = TextWrapping.Wrap });
             if (sub != null) sp.Children.Add(Ui.Muted(sub, 11.5)); d.Children.Add(sp);
             return d;
         }
@@ -250,8 +272,10 @@ namespace HallowHome
             var g = new Grid { Height = height, Background = Brushes.Black, ClipToBounds = true }; bool playerTile = false;
             var img = new Image { Stretch = Stretch.UniformToFill };
             g.Children.Add(img);
-            var label = new Border { Background = new SolidColorBrush(Color.FromArgb(150, 0, 0, 0)), Padding = new Thickness(8, 3, 8, 3), VerticalAlignment = VerticalAlignment.Bottom, HorizontalAlignment = HorizontalAlignment.Left,
-                Child = new TextBlock { Text = cam.Label, Foreground = Brushes.White, FontSize = 12, FontWeight = FontWeights.SemiBold } };
+            // the name in white on a dark gradient (text on a picture stays white in light mode too)
+            var shade = new LinearGradientBrush(Color.FromArgb(0, 0, 0, 0), Color.FromArgb(170, 0, 0, 0), 90);
+            var label = new Border { Background = shade, Padding = new Thickness(12, 18, 12, 8), VerticalAlignment = VerticalAlignment.Bottom, IsHitTestVisible = false,
+                Child = new TextBlock { Text = cam.Label, Foreground = Brushes.White, FontSize = 12.5, FontWeight = FontWeights.SemiBold } };
             g.Children.Add(label);
             if (!cam.Available)
             {
@@ -302,7 +326,10 @@ namespace HallowHome
                 cap.Children.Add(new TextBlock { Text = cam.Label, Foreground = Brushes.White, FontSize = 12, FontWeight = FontWeights.SemiBold, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(8, 0, 0, 0) });
                 DockPanel.SetDock(cap, Dock.Bottom); dp.Children.Add(cap); dp.Children.Add(g); inner = dp;
             }
-            var b = new Border { Child = inner, BorderBrush = Ui.R("Line"), BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(3) };
+            // rounded corners, no frame: the picture is clipped to the card's shape
+            var fe = (FrameworkElement)inner;
+            fe.SizeChanged += (s, e) => fe.Clip = new RectangleGeometry(new Rect(e.NewSize), 10, 10);
+            var b = new Border { Child = inner, CornerRadius = new CornerRadius(10), Background = Brushes.Black };
             if (click) { b.Cursor = System.Windows.Input.Cursors.Hand; b.ToolTip = "Open " + cam.Label; var id2 = cam.Id; b.MouseLeftButtonUp += (s, e) => ShowCamera(id2); }
             return b;
         }
@@ -317,10 +344,12 @@ namespace HallowHome
             if (c.Active.Count > 0)
             {
                 var al = new StackPanel();
-                al.Children.Add(Head("triangle-exclamation", c.Active.Count == 1 ? "1 thing needs a look" : c.Active.Count + " things need a look", null, null));
+                var go = Ui.Ghost("Open", () => Show("alerts")); go.VerticalAlignment = VerticalAlignment.Top; DockPanel.SetDock(go, Dock.Right);
+                var hd = new DockPanel(); hd.Children.Add(go);
+                hd.Children.Add(Head("triangle-exclamation", c.Active.Count == 1 ? "1 thing needs a look" : c.Active.Count + " things need a look", null, null, c.Active.Any(a => a.Bad) ? "Red" : "Amber"));
+                al.Children.Add(hd);
                 foreach (var a in c.Active.Take(4)) al.Children.Add(AlertRow(a));
-                var go = Ui.Btn("Open", () => Show("alerts")); go.HorizontalAlignment = HorizontalAlignment.Left; al.Children.Add(go);
-                var card = Ui.Card(al); card.BorderBrush = Ui.R(c.Active.Any(a => a.Bad) ? "Red" : "Amber"); card.Margin = new Thickness(0, 0, 0, 12); sp.Children.Add(card);
+                var card = Ui.Card(al); card.Padding = new Thickness(16, 16, 16, 8); card.Margin = new Thickness(0, 0, 0, 12); sp.Children.Add(card);
             }
             else if (c.Connected) sp.Children.Add(Ui.Note("All fine: the feeder, the fountain and the cameras look OK.", "Green", "GreenBg"));
             sp.Children.Add(Columns(3, FeederCard(false), FountainCard(false), LockCard(false)));
@@ -394,7 +423,7 @@ namespace HallowHome
             sp.Children.Add(Head(l.Kind == "ha" ? "lock" : "bluetooth-b", "Door lock", "Wyze Lock Bolt", null));
             sp.Children.Add(Ui.T(l.Title, 13.5, true, l.Kind == "ha" ? Ui.R(l.State == "locked" ? "Green" : "Amber") : Ui.R("Lilac"), 6));
             sp.Children.Add(Ui.Muted(full ? l.Text : "Bluetooth only: Home Assistant and Wyze's cloud can't reach it. Lock and unlock it with the Wyze app at the door.", 12));
-            if (!full) { var b = Ui.Btn("Why?", () => Show("lock")); b.HorizontalAlignment = HorizontalAlignment.Left; b.Margin = new Thickness(0, 10, 0, 0); if (l.Kind != "ha") sp.Children.Add(b); }
+            if (!full) { var b = Ui.Ghost("Why?", () => Show("lock")); b.HorizontalAlignment = HorizontalAlignment.Left; b.Margin = new Thickness(-10, 8, 0, 0); if (l.Kind != "ha") sp.Children.Add(b); }
             return Ui.Card(sp);
         }
         FrameworkElement PetsPage(HashSet<string> keep)
@@ -424,7 +453,7 @@ namespace HallowHome
                 var lab = Ui.Muted(i == 7 ? "today" : days[i].ToString("ddd"), 10.5); lab.HorizontalAlignment = HorizontalAlignment.Center; DockPanel.SetDock(lab, Dock.Bottom); col.Children.Add(lab);
                 var num = Ui.Muted(vals[i] == null ? "" : Read.Num(Math.Round(vals[i].Value, 1)), 10.5); num.HorizontalAlignment = HorizontalAlignment.Center; DockPanel.SetDock(num, Dock.Top); col.Children.Add(num);
                 var barH = vals[i] == null ? 0 : Math.Max(3, 64 * vals[i].Value / max);
-                col.Children.Add(new Border { Height = barH, VerticalAlignment = VerticalAlignment.Bottom, CornerRadius = new CornerRadius(2, 2, 0, 0), Background = Ui.R(i == 7 ? (c.IntakeLow ? "Amber" : "AccentBrush") : "Lilac") });
+                col.Children.Add(new Border { Height = barH, VerticalAlignment = VerticalAlignment.Bottom, CornerRadius = new CornerRadius(4, 4, 0, 0), Background = Ui.R(i == 7 ? (c.IntakeLow ? "Amber" : "AccentBrush") : "LilacDim") });
                 Grid.SetColumn(col, i); g.Children.Add(col);
             }
             sp.Children.Add(g);
@@ -448,9 +477,9 @@ namespace HallowHome
                 if (edit)
                 {
                     btns = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(54, 2, 0, 4) };
-                    btns.Children.Add(Ui.Btn("Edit", () => AskPlan(pp)));
-                    btns.Children.Add(Ui.Btn(pp.Enabled ? "Turn off" : "Turn on", () => ConfirmPlan(new PlanEdit { Kind = "toggle", PlanId = pp.Id, Enable = !pp.Enabled })));
-                    btns.Children.Add(Ui.Btn("Delete", () => ConfirmPlan(new PlanEdit { Kind = "delete", PlanId = pp.Id })));
+                    btns.Children.Add(Ui.Ghost("Edit", () => AskPlan(pp)));
+                    btns.Children.Add(Ui.Ghost(pp.Enabled ? "Turn off" : "Turn on", () => ConfirmPlan(new PlanEdit { Kind = "toggle", PlanId = pp.Id, Enable = !pp.Enabled })));
+                    btns.Children.Add(Ui.Ghost("Delete", () => ConfirmPlan(new PlanEdit { Kind = "delete", PlanId = pp.Id })));
                 }
                 if (p.Today && p.Enabled && p.State != null)
                 {
@@ -490,7 +519,7 @@ namespace HallowHome
                 if (r.Own) { var b = Ui.Btn(r.Kind == "filter" ? "Changed the filter today" : "Cleaned it today", () => { c.MarkDone(rr.Kind); Say(rr.Kind == "filter" ? "Filter reminder restarted - next in " + c.S.FilterEveryDays + " days." : "Cleaning reminder restarted - next in " + c.S.CleanEveryDays + " days."); }); DockPanel.SetDock(b, Dock.Right); d.Children.Add(b); }
                 var t = new TextBlock { TextWrapping = TextWrapping.Wrap, VerticalAlignment = VerticalAlignment.Center };
                 t.Inlines.Add(new System.Windows.Documents.Run((r.Kind == "filter" ? "Filter" : "Cleaning") + "  ") { FontSize = 12.5, Foreground = Ui.R("Muted") });
-                t.Inlines.Add(new System.Windows.Documents.Run(r.Text ?? "-") { FontFamily = Ui.Mono, FontSize = 12.5, Foreground = Ui.R(r.Due ? "Amber" : "Text") });
+                t.Inlines.Add(new System.Windows.Documents.Run(r.Text ?? "-") { FontSize = 13, FontWeight = FontWeights.SemiBold, Foreground = Ui.R(r.Due ? "Amber" : "Text") });
                 t.Inlines.Add(new System.Windows.Documents.Run("   " + (r.Source ?? "")) { FontSize = 11.5, Foreground = Ui.R("Muted") });
                 d.Children.Add(t); sp.Children.Add(d);
             }
@@ -522,7 +551,7 @@ namespace HallowHome
                 {
                     var prev = Ui.Btn("Previous", () => { gridPage--; BuildPage(); }); prev.IsEnabled = gridPage > 0;
                     var next = Ui.Btn("Next", () => { gridPage++; BuildPage(); }); next.IsEnabled = gridPage < pages - 1;
-                    chips.Children.Add(new Border { Width = 10 }); chips.Children.Add(prev); chips.Children.Add(Ui.Muted((gridPage + 1) + " / " + pages + "  ", 12)); chips.Children.Add(next);
+                    chips.Children.Add(new Border { Width = 10 }); prev.VerticalAlignment = VerticalAlignment.Center; next.VerticalAlignment = VerticalAlignment.Center; chips.Children.Add(prev); var pg = Ui.Muted((gridPage + 1) + " / " + pages, 12); pg.VerticalAlignment = VerticalAlignment.Center; pg.Margin = new Thickness(4, 0, 12, 0); chips.Children.Add(pg); chips.Children.Add(next);
                 }
                 DockPanel.SetDock(chips, Dock.Left); bar.Children.Add(chips);
                 var info = Ui.Muted(online + " of " + cams.Count + " online · " + SourceSummary(), 12); info.VerticalAlignment = VerticalAlignment.Center; DockPanel.SetDock(info, Dock.Right); bar.Children.Add(info);
@@ -555,7 +584,7 @@ namespace HallowHome
             foreach (var r in list)
             {
                 var d = new DockPanel { Margin = new Thickness(0, 2, 0, 2) };
-                var open = Ui.Btn("Open", () => { try { Process.Start(new ProcessStartInfo(r.Path) { UseShellExecute = true }); } catch { } }); DockPanel.SetDock(open, Dock.Right); d.Children.Add(open);
+                var open = Ui.Ghost("Open", () => { try { Process.Start(new ProcessStartInfo(r.Path) { UseShellExecute = true }); } catch { } }); DockPanel.SetDock(open, Dock.Right); d.Children.Add(open);
                 var t = new TextBlock { VerticalAlignment = VerticalAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis };
                 t.Inlines.Add(new System.Windows.Documents.Run(r.When.ToString("ddd d MMM HH:mm") + "   ") { FontFamily = Ui.Mono, FontSize = 12 });
                 t.Inlines.Add(new System.Windows.Documents.Run(r.Name) { FontSize = 12.5 });
@@ -579,7 +608,7 @@ namespace HallowHome
             var snap = Ui.Btn("Snapshot", () => SaveSnapshot(cam)); snap.IsEnabled = cam.Available && (c.Connected || pv != null);
             var mute = Ui.Btn(bigMuted ? "Unmute" : "Mute", () => { bigMuted = !bigMuted; var p = BigPlayer; if (p != null) p.SetMuted(bigMuted); BuildPage(); });
             mute.IsEnabled = pv != null; mute.ToolTip = pv != null ? (bigMuted ? "Muted - click for the camera's sound" : "Sound on") : "MJPEG pictures have no sound - the bridge's WebRTC / HLS players do (Settings > Cameras)";
-            var row = Wrap(Ui.Btn("All cameras", () => { camera = null; BuildPage(); }), full, snap, mute); row.Margin = new Thickness(0, 12, 0, 0); sp.Children.Add(row);
+            var row = Wrap(Ui.Ghost("All cameras", () => { camera = null; BuildPage(); }), full, snap, mute); row.Margin = new Thickness(0, 12, 0, 0); sp.Children.Add(row);
             sp.Children.Add(Ui.Muted("Snapshots go to Pictures\\Hallow Home. Sound starts muted every time. " + (c.BridgeWebRtc == null && c.BridgeHls == null ? "With docker-wyze-bridge's address (Setup, step 2) you get its WebRTC / HLS players - smoother, and with sound." : "Stream: " + SourceSummary() + "."), 12, 0));
             return Scroll(sp);
         }
@@ -664,9 +693,9 @@ namespace HallowHome
             var sp = new StackPanel { Margin = new Thickness(0, 4, 0, 4) };
             var has = SecretStore.Has(name) && !Snap.On || (Snap.On && on);
             sp.Children.Add(Ui.Switch(label + (has ? "  (saved: " + (Snap.On ? "https://••••••••" : SecretStore.MaskUrl(SecretStore.Get(name))) + ")" : "  (not set)"), on, toggled));
-            var box = new PasswordBox { Width = 420, MinHeight = 30, Padding = new Thickness(8, 5, 8, 5), Background = Ui.R("Well"), Foreground = Ui.R("Text"), BorderBrush = Ui.R("Line"), CaretBrush = Ui.R("AccentBrush"), FontFamily = Ui.Mono, ToolTip = hint };
-            var row = Wrap(box, new Border { Width = 8 }, Ui.Btn("Save", () => { var e = SecretStore.Set(name, box.Password); box.Clear(); Say(e ?? (label + " saved (encrypted).")); BuildPage(); }), Ui.Btn("Remove", () => { SecretStore.Set(name, ""); Say(label + " removed."); BuildPage(); }));
-            row.Margin = new Thickness(46, 2, 0, 0); sp.Children.Add(row);
+            var box = Ui.Secret(420); box.ToolTip = hint;
+            var row = Wrap(box, new Border { Width = 8 }, Ui.Btn("Save", () => { var e = SecretStore.Set(name, box.Password); box.Clear(); Say(e ?? (label + " saved (encrypted).")); BuildPage(); }), Ui.Ghost("Remove", () => { SecretStore.Set(name, ""); Say(label + " removed."); BuildPage(); }));
+            row.Margin = new Thickness(50, 2, 0, 0); sp.Children.Add(row);
             return sp;
         }
 
@@ -678,10 +707,10 @@ namespace HallowHome
             foreach (var r in c.S.Automations.ToList())
             {
                 var rr = r; var d = new DockPanel { Margin = new Thickness(0, 0, 0, 8) };
-                var rm = Ui.Btn("Remove", () => { c.S.Automations.Remove(rr); c.S.Save(); BuildPage(); }); DockPanel.SetDock(rm, Dock.Right); d.Children.Add(rm);
+                var rm = Ui.Ghost("Remove", () => { c.S.Automations.Remove(rr); c.S.Save(); BuildPage(); }); rm.VerticalAlignment = VerticalAlignment.Center; rm.Margin = new Thickness(8, 0, 0, 0); DockPanel.SetDock(rm, Dock.Right); d.Children.Add(rm);
                 var bad = AutomationEngine.Check(r);
                 var sw = Ui.Switch(AutomationEngine.Describe(r), r.On, on => { rr.On = on; c.S.Save(); BuildPage(); }); d.Children.Add(sw);
-                var card = Ui.Card(d, 12); card.Margin = new Thickness(0, 0, 0, 8); sp.Children.Add(card);
+                var card = Ui.Card(d, 12); card.Padding = new Thickness(16, 8, 10, 8); card.Margin = new Thickness(0, 0, 0, 8); sp.Children.Add(card);
                 if (bad != null && r.On) sp.Children.Add(Ui.Muted("Not running: " + bad, 11.5, 6));
                 else if (bad != null) sp.Children.Add(Ui.Muted(r.Then.StartsWith("service:") ? "Pick the camera power switches below (the Wyze integration's switch.* entities) to use this one." : bad, 11.5, 6));
             }
@@ -723,9 +752,9 @@ namespace HallowHome
             {
                 if (r.Device != dev) { dev = r.Device; sp.Children.Add(Section(dev == "feeder" ? "Feeder" : dev == "fountain" ? "Fountain" : "Lock")); }
                 var e = c.Map.Get(r.Id); var manual = c.Map.Manual.Contains(r.Id);
-                var g = new Grid { Margin = new Thickness(0, 2, 0, 2) };
-                g.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(190) }); g.ColumnDefinitions.Add(new ColumnDefinition()); g.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-                g.Children.Add(Ui.T(r.Label, 12.5));
+                var g = new Grid();
+                g.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(180) }); g.ColumnDefinitions.Add(new ColumnDefinition()); g.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+                var name = Ui.T(r.Label, 12.5); name.VerticalAlignment = VerticalAlignment.Center; g.Children.Add(name);
                 var v = new TextBlock { TextWrapping = TextWrapping.Wrap, VerticalAlignment = VerticalAlignment.Center };
                 if (e != null)
                 {
@@ -735,9 +764,9 @@ namespace HallowHome
                 else v.Inlines.Add(new System.Windows.Documents.Run(c.Map.Missing.Contains(r.Id) ? "the picked entity isn't in Home Assistant any more" : manual ? "none (you said so)" : "not found") { FontSize = 12, Foreground = Ui.R(c.Map.Missing.Contains(r.Id) ? "Red" : "Faint") });
                 if (manual) v.Inlines.Add(new System.Windows.Documents.Run("   picked by you") { FontSize = 11.5, Foreground = Ui.R("Lilac") });
                 Grid.SetColumn(v, 1); g.Children.Add(v);
-                var role = r; var pick = Ui.Btn("Change…", null); pick.Click += (s, ev) => PickMenu(pick, role);
+                var role = r; var pick = Ui.Ghost("Change…", null); pick.Margin = new Thickness(8, 0, 0, 0); pick.Click += (s, ev) => PickMenu(pick, role);
                 Grid.SetColumn(pick, 2); g.Children.Add(pick);
-                sp.Children.Add(g);
+                sp.Children.Add(HoverRow(g));
             }
             sp.Children.Add(Section("Also found"));
             sp.Children.Add(KV("Cameras", c.Map.Cameras.Count == 0 ? "none" : string.Join(", ", c.Map.Cameras.Select(x => x.Label))));
@@ -745,6 +774,13 @@ namespace HallowHome
             sp.Children.Add(KV("People (for away)", c.Map.People.Count == 0 ? "none" : c.Map.People.Count + " person entit" + (c.Map.People.Count == 1 ? "y" : "ies")));
             sp.Children.Add(KV("All entities", c.Entities.Count.ToString()));
             return Scroll(sp);
+        }
+        // a list row: no lines, a soft background under the mouse
+        static Border HoverRow(UIElement child)
+        {
+            var b = new Border { Child = child, Background = Brushes.Transparent, CornerRadius = new CornerRadius(8), Padding = new Thickness(10, 3, 4, 3), Margin = new Thickness(-10, 0, 0, 2) };
+            b.MouseEnter += (s, e) => b.Background = Ui.R("PanelHi"); b.MouseLeave += (s, e) => b.Background = Brushes.Transparent;
+            return b;
         }
         void PickMenu(Button anchor, RoleDef r)
         {
@@ -799,7 +835,7 @@ namespace HallowHome
             {
                 var sub = l.StartsWith("    "); if (!sub) n++;
                 var d = new DockPanel { Margin = new Thickness(sub ? 22 : 0, 2, 0, 2) };
-                var num = Ui.T(sub ? "" : n + ".", 12.5, true, Ui.R("Lilac")); num.Width = 22; d.Children.Add(num);
+                var num = Ui.T(sub ? "" : n + ".", 12.5, true, Ui.R("Muted")); num.Width = 22; d.Children.Add(num);
                 var t = Ui.T(l.Trim(), 12.5, false, Ui.R("TextSoft")); if (sub) t.FontFamily = Ui.Mono; d.Children.Add(t);
                 sp.Children.Add(d);
             }
@@ -826,7 +862,7 @@ namespace HallowHome
             var hu = Ha.NormalizeUrl(url.Text);
             if (hu != null) { var open = Ui.Btn("Open Home Assistant's profile page", () => { try { Process.Start(new ProcessStartInfo(hu + "/profile/security") { UseShellExecute = true }); } catch { } }); open.HorizontalAlignment = HorizontalAlignment.Left; open.Margin = new Thickness(22, 4, 0, 6); sp.Children.Add(open); }
             sp.Children.Add(Ui.Muted("c) Paste the token and test again. It's kept encrypted for your Windows user only, never shown or logged.", 12.5, 4));
-            var tok = new PasswordBox { Width = 320, MinHeight = 30, Padding = new Thickness(8, 5, 8, 5), Background = Ui.R("Well"), Foreground = Ui.R("Text"), BorderBrush = Ui.R("Line"), CaretBrush = Ui.R("AccentBrush"), FontFamily = Ui.Mono };
+            var tok = Ui.Secret(320);
             var again = Ui.Btn("Test again", null);
             again.Click += (o, e) =>
             {
@@ -873,7 +909,7 @@ namespace HallowHome
             sp.Children.Add(Ui.Switch("Record every camera on the NAS (RECORD_ALL - uses disk)", c.S.BridgeRecord, on => { c.S.BridgeRecord = on; c.S.Save(); BuildPage(); }));
             var o = new Wizard.ComposeOptions { Folder = c.S.NasFolder, Tz = wizTz.Length > 0 ? wizTz : null, Record = c.S.BridgeRecord, NasHost = host };
             var yaml = Wizard.Compose(o);
-            var box = new TextBox { Text = yaml, IsReadOnly = true, FontFamily = Ui.Mono, FontSize = 11.5, TextWrapping = TextWrapping.NoWrap, HorizontalScrollBarVisibility = ScrollBarVisibility.Auto, Background = Ui.R("Well"), Foreground = Ui.R("Text"), BorderBrush = Ui.R("Line"), Padding = new Thickness(10), Margin = new Thickness(0, 8, 0, 6), MaxHeight = 380, VerticalScrollBarVisibility = ScrollBarVisibility.Auto };
+            var box = new TextBox { Text = yaml, IsReadOnly = true, FontFamily = Ui.Mono, FontSize = 11.5, TextWrapping = TextWrapping.NoWrap, HorizontalScrollBarVisibility = ScrollBarVisibility.Auto, Background = Ui.R("Well"), Foreground = Ui.R("Text"), BorderBrush = Ui.R("LineDim"), Padding = new Thickness(10), Margin = new Thickness(0, 8, 0, 6), MaxHeight = 380, VerticalScrollBarVisibility = ScrollBarVisibility.Auto };
             sp.Children.Add(box);
             sp.Children.Add(Wrap(Ui.Btn("Copy", () => { try { Clipboard.SetText(yaml.Replace("\n", "\r\n")); Say("Copied - paste it in Container Manager (Project > Create)."); } catch { Say("Couldn't reach the clipboard - select the text and copy it."); } }, true),
                 Ui.Btn("Update the snippet", () => { var f = folder.Text.Trim(); c.S.NasFolder = f; c.S.Fix(); c.S.Save(); wizTz = tz.Text.Trim(); if (c.S.NasFolder != f.TrimEnd('/')) Say("The folder should look like /volume1/docker/wyze-bridge."); BuildPage(); })));
@@ -907,11 +943,11 @@ namespace HallowHome
             sp.Children.Add(Ui.Muted("Home Assistant runs on your NAS (it isn't part of Hallow Home - NAS-SETUP.md explains the Docker setup). Hallow Home uses its REST and WebSocket APIs with a long-lived access token: in Home Assistant open your profile > Security > Long-lived access tokens > Create token.", 12, 8));
             var url = Ui.Field(c.S.HaUrl ?? "", 360);
             sp.Children.Add(KV("Address", url));
-            var tok = new PasswordBox { Width = 360, MinHeight = 30, Padding = new Thickness(8, 5, 8, 5), Background = Ui.R("Well"), Foreground = Ui.R("Text"), BorderBrush = Ui.R("Line"), CaretBrush = Ui.R("AccentBrush"), FontFamily = Ui.Mono, HorizontalAlignment = HorizontalAlignment.Left };
+            var tok = Ui.Secret(360);
             sp.Children.Add(KV("Access token", tok));
             sp.Children.Add(KV("", Ui.Muted(SecretStore.Has(SecretStore.Token) ? "A token is saved (encrypted for your Windows user, never shown or logged). Paste a new one to replace it." : "No token saved yet.", 11.5)));
             sp.Children.Add(Wrap(Ui.Btn("Save", () => { var e = c.SetConnection(url.Text, tok.Password); tok.Clear(); Say(e ?? "Saved - connecting…"); BuildPage(); }, true), Ui.Btn("Check again", () => { c.Connect(); Say("Connecting…"); }),
-                Ui.Btn("Remove", () => { if (!Dialogs.Confirm(this, "Forget the token?", "Hallow Home disconnects from Home Assistant until you paste a token again. (Revoke it in Home Assistant too if you won't use it any more.)", "Remove", true)) return; SecretStore.Set(SecretStore.Token, ""); c.Connect(); BuildPage(); })));
+                Ui.Ghost("Remove", () => { if (!Dialogs.Confirm(this, "Forget the token?", "Hallow Home disconnects from Home Assistant until you paste a token again. (Revoke it in Home Assistant too if you won't use it any more.)", "Remove", true)) return; SecretStore.Set(SecretStore.Token, ""); c.Connect(); BuildPage(); })));
             var stText = c.Connected ? "Connected" + (c.HaVersion != null ? " to Home Assistant " + c.HaVersion : "") + (c.Live ? ", live updates on" : ", checking every minute") + " · " + c.Entities.Count + " entities" : c.Connecting ? "Connecting…" : c.LastError ?? (c.Configured ? "Not connected." : "Not set up.");
             sp.Children.Add(Ui.T(stText, 12.5, false, Ui.R(c.Connected ? "Green" : c.Connecting ? "Muted" : c.Configured ? "Red" : "Muted"), 4));
             if (Ha.InsecureRemote(c.S.HaUrl)) sp.Children.Add(Ui.Note("That address is plain http over the internet: the token would travel unencrypted. Use https (e.g. a Cloudflare Tunnel with Cloudflare Access in front) or your home network's address.", "Red", "RedBg"));
@@ -927,7 +963,7 @@ namespace HallowHome
                 var a = rtc.Text.Trim(); var b = hlsF.Text.Trim(); c.S.BridgeWebRtc = a; c.S.BridgeHls = b; c.S.RecordingsFolder = rec.Text.Trim().Length == 0 ? null : rec.Text.Trim(); c.S.Fix(); c.S.Save(); c.ProbeBridge(() => BuildPage());
                 Say((a.Length > 0 && c.S.BridgeWebRtc == null) || (b.Length > 0 && c.S.BridgeHls == null) ? "A bridge address should look like http://nas:8889." : "Saved."); BuildPage();
             })));
-            var modes = new WrapPanel { Margin = new Thickness(0, 8, 0, 0) }; modes.Children.Add(Ui.Muted("Picture source   ", 12.5));
+            var modes = new WrapPanel { Margin = new Thickness(0, 8, 0, 0) }; var psl = Ui.Muted("Picture source   ", 12.5); psl.VerticalAlignment = VerticalAlignment.Center; psl.Margin = new Thickness(0, 0, 0, 6); modes.Children.Add(psl);
             foreach (var m in new[] { new[] { "auto", "Auto (what the bridge offers)" }, new[] { "webrtc", "WebRTC" }, new[] { "hls", "HLS" }, new[] { "mjpeg", "Home Assistant (MJPEG)" } }) { var mm = m[0]; modes.Children.Add(Chip(m[1], c.S.StreamMode == mm, () => { c.S.StreamMode = mm; c.S.Save(); BuildPage(); })); }
             sp.Children.Add(modes);
             sp.Children.Add(Ui.Muted("Auto: the grid uses Home Assistant's light MJPEG pictures; the big view and full screen use the bridge's WebRTC, else HLS, else MJPEG. Players always start muted. Now: " + SourceSummary() + ".", 11.5, 4));
