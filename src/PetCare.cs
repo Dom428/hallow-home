@@ -142,10 +142,10 @@ namespace HallowHome
             {
                 case "edit":
                     title = "Change the " + was + " meal?";
-                    return "New: " + ScheduleView.NormTime(e.Time) + ", " + amount(e.Portions) + ", " + DaysWords(e.Days != null && e.Days.Length > 0 ? e.Days : p != null ? p.Days : null) + ". Was: " + p.Time + ", " + amount(p.Portions) + ", " + p.DaysText + ". Home Assistant sends this to the feeder through the Petlibro integration; the feeder then follows the new time.";
+                    return "New: " + ScheduleView.NormTime(e.Time) + ", " + amount(e.Portions) + ", " + DaysWords(e.Days != null && e.Days.Length > 0 ? e.Days : p != null ? p.Days : null) + ". Was: " + p.Time + ", " + amount(p.Portions) + ", " + p.DaysText + ". Your smart-home hub sends this to the feeder; the feeder then follows the new time.";
                 case "add":
                     title = "Add a meal at " + ScheduleView.NormTime(e.Time) + "?";
-                    return amount(e.Portions) + ", " + DaysWords(e.Days) + ". Home Assistant adds it to the feeder's own schedule through the Petlibro integration.";
+                    return amount(e.Portions) + ", " + DaysWords(e.Days) + ". Your smart-home hub adds it to the feeder's own schedule.";
                 case "toggle":
                     title = (e.Enable ? "Turn on" : "Turn off") + " the " + was + " meal?";
                     return e.Enable ? "The feeder dispenses it again at " + p.Time + " (" + p.DaysText + ")." : "The feeder skips it until you turn it on again. The other meals stay as they are.";

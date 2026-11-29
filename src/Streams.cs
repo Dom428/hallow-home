@@ -26,7 +26,7 @@ namespace HallowHome
         public static double BackoffScale = 1;   // the tests shrink the pauses
         // 2, 4, 8, 16, then 30 seconds between tries
         public static TimeSpan Backoff(int fails) { int s = Math.Min(30, 2 << Math.Min(4, Math.Max(0, fails))); return TimeSpan.FromMilliseconds(s * 1000.0 * BackoffScale); }
-        public static string Label(string kind) { return kind == "webrtc" ? "WebRTC (docker-wyze-bridge)" : kind == "hls" ? "HLS (docker-wyze-bridge)" : kind == "mjpeg" ? "MJPEG (Home Assistant)" : "none"; }
+        public static string Label(string kind) { return kind == "webrtc" ? "smooth video (camera bridge)" : kind == "hls" ? "compatible video (camera bridge)" : kind == "mjpeg" ? "light pictures (hub)" : "none"; }
 
         // which source to use; null = nothing can play this camera now
         public static string Pick(string mode, bool forGrid, bool haOk, bool? hlsOffered, bool? webrtcOffered, bool hasHls, bool hasWebRtc)
@@ -118,7 +118,7 @@ namespace HallowHome
                 core.NavigationCompleted += (o, a) => { if (stopped) return; if (a.IsSuccess) { Fails = 0; Playing = true; Say("Live"); } else { Playing = false; Retry(); } };
                 Go();
             }
-            catch (Exception ex) { Say("The player needs Microsoft Edge WebView2 (built into Windows 11). " + Family.OneLine(ex.Message)); }
+            catch (Exception ex) { Say("Live video couldn't start: a Windows component is missing. Details: Microsoft Edge WebView2 (built into Windows 11) - " + Family.OneLine(ex.Message)); }
         }
         bool SameOrigin(Uri u) { return u.Scheme == "about" || u.Scheme == "data" || (u.Host == start.Host && u.Port == start.Port && u.Scheme == start.Scheme); }
         void Go() { if (stopped || View.CoreWebView2 == null) return; Attempts++; Say(Fails == 0 ? "Connecting…" : "Reconnecting…"); try { View.CoreWebView2.Navigate(Url); } catch { Retry(); } }

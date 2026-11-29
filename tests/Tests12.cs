@@ -95,7 +95,7 @@ namespace HallowHome.Tests
             Ok(w.Filter.Own && w.FilterDue && w.Cleaning.Own && !w.CleaningDue && w.Filter.Source.Contains("your interval"), "no filter / cleaning entity: your own intervals");
             Ok(new AlertEngine().Evaluate(now, m, FeederView.From(m, s, now), w, s, false).Any(a => a.Rule == "filter" && a.Title == "Fountain filter due"), "...and the filter alert comes from them");
             var w2 = FountainView.From(Roles.Build(FakeData.Entities(now), s), s, null, now);
-            Ok(!w2.Filter.Own && w2.Filter.Text == "9 days left" && w2.Filter.Source.Contains("Petlibro"), "with the integration's filter days, those count");
+            Ok(!w2.Filter.Own && w2.Filter.Text == "9 days left" && w2.Filter.Source.Contains("fountain's own counter"), "with the integration's filter days, those count");
             s.OwnReminders = true; w2 = FountainView.From(Roles.Build(FakeData.Entities(now), s), s, null, now);
             Ok(w2.Filter.Own && w2.FilterDue, "\"use my own intervals\" overrides them");
             var low = FakeData.Entities(now); low.First(e => e.Id.EndsWith("_water_level")).State = "15";
@@ -233,7 +233,7 @@ namespace HallowHome.Tests
             Ok(why != null && why.Contains("read-only"), "a change is refused: " + why);
             Thread.Sleep(300); lock (ha.Calls) Ok(ha.Calls.Count == calls, "...and nothing was sent");
             w.Show("pets");
-            Ok(!All<Button>(w).Any(b => (b.Content as string) == "Edit") && All<TextBlock>(w).Any(t => t.Text != null && t.Text.StartsWith("Read-only: the Petlibro integration")), "the Pets page shows the schedule read-only and says why");
+            Ok(!All<Button>(w).Any(b => (b.Content as string) == "Edit") && All<TextBlock>(w).Any(t => t.Text != null && t.Text.StartsWith("Read-only: the feeder's integration")), "the Pets page shows the schedule read-only and says why");
             ha.ScheduleServices = true; c.Connect(); PumpUntil(() => c.Connected && c.ScheduleEditable == true, 10000);
             w.Close();
         }

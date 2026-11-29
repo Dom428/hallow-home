@@ -318,7 +318,7 @@ namespace HallowHome.Tests
             Ok(v.Kind == "ble-only" && v.Text.Contains("Bluetooth") && v.Short == "bluetooth-only" && !v.CanControl, "no lock entity at all: the honest explanation");
             v = LockInfo.View(Roles.Build(new List<Entity> { E("lock.front_door", "locked", "Front door") }, null));
             Ok(v.Kind == "ha" && v.CanControl && v.Title == "Locked", "the extension point: if a lock entity ever works, it's shown (unlock asks first)");
-            Ok(LockInfo.Later.Contains("ESPHome") && LockInfo.Later.Contains("don't count on it"), "the maybe-later note doesn't promise anything");
+            Ok(LockInfo.Later.Contains("Bluetooth proxy") && LockInfo.Later.Contains("don't count on it"), "the maybe-later note doesn't promise anything");
         }
         static void MjpegTests()
         {
@@ -470,6 +470,15 @@ namespace HallowHome.Tests
             psi.EnvironmentVariables["HALLOW_HOME_TESTDIR"] = dir;
             using (var p = Process.Start(psi)) { var o = p.StandardOutput.ReadToEnd().Trim(); p.WaitForExit(10000); return o; }
         }
+        // the running test copy may be rewriting status.json at that moment: read it shared, and try again for a second
+        static string ReadShared(string path)
+        {
+            for (int i = 0; ; i++)
+            {
+                try { using (var fs = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete)) using (var r = new StreamReader(fs)) return r.ReadToEnd(); }
+                catch (IOException) { if (i >= 20) throw; Thread.Sleep(50); }
+            }
+        }
         static string Until(string exe, string dir, string text, int ms = 8000)
         {
             string r = null; var sw = Stopwatch.StartNew();
@@ -497,7 +506,7 @@ namespace HallowHome.Tests
                 r = Until(exe, dir, "\"live\":true", 12000);
                 Ok(r.Contains("\"connected\":true") && r.Contains("\"live\":true") && r.Contains("\"cameras\":5") && r.Contains("\"camerasOnline\":4"), "connected, live updates on, 5 cameras (4 online)");
                 foreach (var k in new[] { "feeder", "fountain", "lock", "alerts", "alertFlags", "away", "quiet", "game", "lastCrash", "nextFeed", "todayMeals", "waterLow", "pumpOn", "intakeToday" }) Ok(r.Contains("\"" + k + "\":"), "status has \"" + k + "\"");
-                var sj = File.ReadAllText(Path.Combine(dir, "status.json"));
+                var sj = ReadShared(Path.Combine(dir, "status.json"));
                 Ok(!r.Contains(ha.Token) && !sj.Contains(ha.Token) && !r.Contains("localhost") && !sj.Contains("localhost") && !r.Contains("camera_proxy") && !sj.Contains("http"), "status / status.json carry no token, address or camera URL");
                 Ok(!File.ReadAllText(Path.Combine(dir, "settings.json")).Contains(ha.Token) && !Encoding.UTF8.GetString(File.ReadAllBytes(Path.Combine(dir, "secrets.dat"))).Contains("fake-ha-token"), "the token is only in secrets.dat, encrypted");
                 // Feed now: only with confirm
@@ -565,7 +574,7 @@ namespace HallowHome.Tests
                 r = Cmd(exe, dir, "status"); Ok(r.Contains("\"log\":") && !r.Contains(ha.Token), "the log never has the token");
                 Ok(Cmd(exe, dir, "quit") == "ok", "quit");
                 Ok(app.WaitForExit(8000), "the test copy exits");
-                Ok(File.ReadAllText(Path.Combine(dir, "status.json")).Contains("\"running\":false"), "status.json says it isn't running");
+                Ok(ReadShared(Path.Combine(dir, "status.json")).Contains("\"running\":false"), "status.json says it isn't running");
                 var cp = new ProcessStartInfo(exe, "--cmd ping") { UseShellExecute = false, CreateNoWindow = true, RedirectStandardOutput = true }; cp.EnvironmentVariables["HALLOW_HOME_TESTDIR"] = dir;
                 using (var c = Process.Start(cp)) { c.StandardOutput.ReadToEnd(); c.WaitForExit(10000); Ok(c.ExitCode == 2, "--cmd when it isn't running -> exit 2"); }
             }

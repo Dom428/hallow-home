@@ -85,7 +85,7 @@ namespace HallowHome
         {
             var w = Make("Hallow Home", 480); var sp = Body(w);
             sp.Children.Add(Ui.T(p == null ? "Add a meal" : "Change the " + p.Time + " meal", 15, true, null, 6));
-            sp.Children.Add(Ui.Muted("The feeder's own schedule, through the Petlibro integration. You'll see exactly what changes before anything is sent.", 12.5, 10));
+            sp.Children.Add(Ui.Muted("The feeder's own schedule, through your smart-home hub. You'll see exactly what changes before anything is sent.", 12.5, 10));
             var time = Ui.Field(p != null ? p.Time : "08:00", 80);
             sp.Children.Add(Ui.Row(Ui.Muted("Time (24-hour)   ", 12.5), time));
             int portions = p != null && p.Portions > 0 ? p.Portions : 1; var grams = Ui.Muted("", 12, 0);
@@ -138,7 +138,7 @@ namespace HallowHome
             var sp = new StackPanel { Margin = new Thickness(22, 18, 22, 18) };
             sp.Children.Add(Ui.T("Hallow Home closed unexpectedly last time", 15, true, null, 6));
             DateTime when = DateTime.Now; try { if (File.Exists(file)) when = File.GetLastWriteTime(file); } catch { }
-            sp.Children.Add(Ui.Muted("On " + when.ToString("d MMM yyyy, HH:mm") + ". A report was saved on this PC - nothing was sent anywhere, and it never contains your Home Assistant token or alert addresses.", 12.5, 14));
+            sp.Children.Add(Ui.Muted("On " + when.ToString("d MMM yyyy, HH:mm") + ". A report was saved on this PC - nothing was sent anywhere, and it never contains your hub token or alert addresses.", 12.5, 14));
             var row = new WrapPanel();
             row.Children.Add(Ui.Btn("Show details", () => { try { System.Diagnostics.Process.Start("notepad.exe", "\"" + file + "\""); } catch { } }));
             row.Children.Add(Ui.Btn("Open folder", () => { try { System.Diagnostics.Process.Start("explorer.exe", "/select,\"" + file + "\""); } catch { } }));

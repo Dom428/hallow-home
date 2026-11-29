@@ -31,19 +31,19 @@ namespace HallowHome
         {
             var e = m.Get("lock.bolt");
             if (e == null) return null;
-            if (!e.Available) return new LockView { Kind = "ha-unavailable", Entity = e, Title = "Bluetooth-only — use the Wyze app nearby",
-                Text = "Home Assistant has an entity for a lock (" + e.Label + ") but it's unavailable. A Lock Bolt can only be reached over Bluetooth from a few metres away, so a cloud integration can't control it. Use the Wyze app on your phone at the door." };
+            if (!e.Available) return new LockView { Kind = "ha-unavailable", Entity = e, Title = "Bluetooth-only — use the lock's app nearby",
+                Text = "Your smart-home hub has an entity for a lock (" + e.Label + ") but it's unavailable. This lock can only be reached over Bluetooth from a few metres away, so a cloud integration can't control it. Use the lock's own app on your phone at the door." };
             return new LockView { Kind = "ha", Entity = e, State = e.State, CanControl = e.State == "locked" || e.State == "unlocked", Title = e.State == "locked" ? "Locked" : e.State == "unlocked" ? "Unlocked" : Read.Nice(e.State),
-                Text = "Reported by Home Assistant (" + e.Label + "). Unlocking always asks first and is never offered over the family link or to automations." };
+                Text = "Reported by your smart-home hub (" + e.Label + "). Unlocking always asks first and is never offered over the family link or to automations." };
         }
     }
 
     public static class LockInfo
     {
         public static readonly List<ILockPath> Paths = new List<ILockPath> { new HaLockPath() };
-        public const string BleTitle = "Bluetooth-only — use the Wyze app nearby";
-        public const string BleText = "The Wyze Lock Bolt has no Wi-Fi and no hub: it only talks Bluetooth to a phone a few metres away. Wyze's cloud, Wyze's API and the Wyze integration for Home Assistant can't reach it, so Hallow Home can't show whether it's locked or lock it from here. Lock and unlock it with the Wyze app (or the fingerprint pad) at the door.";
-        public const string Later = "Maybe later: if someone publishes a Home Assistant integration for the Bolt's Bluetooth protocol, an ESPHome Bluetooth proxy near the door could bring it into Home Assistant. Map that lock entity to \"Door lock\" on the Devices page and it shows up here. Nothing like that is verified today, so don't count on it.";
+        public const string BleTitle = "Bluetooth-only — use the lock's app nearby";
+        public const string BleText = "This lock has no Wi-Fi and no hub: it only talks Bluetooth to a phone a few metres away. Its maker's cloud and API, and the community integration for your smart-home hub, can't reach it, so Hallow Home can't show whether it's locked or lock it from here. Lock and unlock it with the lock's own app (or the fingerprint pad) at the door.";
+        public const string Later = "Maybe later: if someone publishes a smart-home hub integration for this lock's Bluetooth protocol, a Bluetooth proxy near the door could bring it into your hub. Map that lock entity to \"Door lock\" on the Devices page and it shows up here. Nothing like that is verified today, so don't count on it.";
         public static LockView View(Mapping m)
         {
             foreach (var p in Paths) { var v = p.View(m); if (v != null) return v; }

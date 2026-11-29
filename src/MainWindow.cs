@@ -62,7 +62,7 @@ namespace HallowHome
             var root = new DockPanel();
             // the top bar: the name, the page tabs, and on the right an update (when there is one), Setup and Settings
             var top = new DockPanel { Height = 56 };
-            var logo = Ui.Header("HOME", 16); logo.Margin = new Thickness(20, 0, 16, 0); logo.VerticalAlignment = VerticalAlignment.Center; logo.ToolTip = "Pets, cameras and more, through Home Assistant";
+            var logo = Ui.Header("HOME", 16); logo.Margin = new Thickness(20, 0, 16, 0); logo.VerticalAlignment = VerticalAlignment.Center; logo.ToolTip = "Pets, cameras and more, through your smart-home hub";
             DockPanel.SetDock(logo, Dock.Left); top.Children.Add(logo);
             nav.Clear();
             var right = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(8, 0, 14, 0) };
@@ -153,7 +153,7 @@ namespace HallowHome
         void UpdateMeter()
         {
             if (meter == null) return;
-            var st = c.Connected ? (c.Live ? "Home Assistant · live" : "Home Assistant · polling") : c.Connecting ? "Connecting" : c.Configured ? "Not connected" : "Not set up";
+            var st = c.Connected ? (c.Live ? "Hub · live" : "Hub · polling") : c.Connecting ? "Connecting" : c.Configured ? "Not connected" : "Not set up";
             meter.Text = st + "  ·  " + c.Entities.Count + " entities  ·  " + (c.Active.Count == 0 ? "all fine" : c.Active.Count + " alert" + (c.Active.Count == 1 ? "" : "s")) + (c.Game != null ? "  ·  game: quiet" : "");
         }
 
@@ -245,9 +245,9 @@ namespace HallowHome
         }
         FrameworkElement SetupNote(StackPanel sp)
         {
-            if (c.S.Demo) sp.Children.Add(Ui.Note("Demo mode: made-up devices running inside Hallow Home. Nothing reaches your Home Assistant, cameras or feeder, and no alerts are sent. Leave it on the Setup page.", "Lilac", "LilacBg"));
-            if (!c.Configured) { sp.Children.Add(Ui.Note("Hallow Home isn't connected to Home Assistant yet. The Setup page walks you through it (Home Assistant, cameras, Petlibro) and shows what's still missing - or try Demo mode to explore with made-up devices.", "Amber", "AmberBg")); sp.Children.Add(Wrap(Ui.Btn("Open setup", () => Show("setup"), true), Ui.Btn("Try Demo mode", () => { c.SetDemo(true); Show("dashboard"); }))); return sp; }
-            if (!c.Connected) sp.Children.Add(Ui.Note(c.Connecting ? "Connecting to Home Assistant…" : "Can't reach Home Assistant: " + (c.LastError ?? "no answer") + " Hallow Home keeps trying.", c.Connecting ? "Lilac" : "Red", c.Connecting ? "LilacBg" : "RedBg"));
+            if (c.S.Demo) sp.Children.Add(Ui.Note("Demo mode: made-up devices running inside Hallow Home. Nothing reaches your smart-home hub, cameras or feeder, and no alerts are sent. Leave it on the Setup page.", "Lilac", "LilacBg"));
+            if (!c.Configured) { sp.Children.Add(Ui.Note("Hallow Home isn't connected to your smart-home hub yet. The Setup page walks you through it (the hub, cameras, the pet feeder) and shows what's still missing - or try Demo mode to explore with made-up devices.", "Amber", "AmberBg")); sp.Children.Add(Wrap(Ui.Btn("Open setup", () => Show("setup"), true), Ui.Btn("Try Demo mode", () => { c.SetDemo(true); Show("dashboard"); }))); return sp; }
+            if (!c.Connected) sp.Children.Add(Ui.Note(c.Connecting ? "Connecting to your smart-home hub…" : "Can't reach your smart-home hub: " + (c.LastError ?? "no answer") + " Hallow Home keeps trying.", c.Connecting ? "Lilac" : "Red", c.Connecting ? "LilacBg" : "RedBg"));
             return sp;
         }
 
@@ -312,7 +312,7 @@ namespace HallowHome
                     f.Frame = bmp => Dispatcher.BeginInvoke(new Action(() => { lastFrame[id] = bmp; img.Source = bmp; }));
                     f.StatusChanged += st => Dispatcher.BeginInvoke(new Action(() => { status.Text = st == "Live" ? "" : st; status.Visibility = st == "Live" ? Visibility.Collapsed : Visibility.Visible; }));
                 }
-                else g.Children.Add(Overlay(kind == null ? "No picture source yet - connect Home Assistant or the bridge (Setup)" : "The bridge's players need Microsoft Edge WebView2"));
+                else g.Children.Add(Overlay(kind == null ? "No picture source yet - connect the hub or the camera bridge (Setup)" : "Live video needs a Windows component. Details: Microsoft Edge WebView2"));
             }
             UIElement inner = g;
             if (playerTile)
@@ -354,7 +354,7 @@ namespace HallowHome
             else if (c.Connected) sp.Children.Add(Ui.Note("All fine: the feeder, the fountain and the cameras look OK.", "Green", "GreenBg"));
             sp.Children.Add(Columns(3, FeederCard(false), FountainCard(false), LockCard(false)));
             sp.Children.Add(Section("Cameras"));
-            if (c.Map.Cameras.Count == 0) sp.Children.Add(Ui.Muted("No cameras in Home Assistant yet. Add your Wyze cameras through docker-wyze-bridge (NAS-SETUP.md).", 12.5));
+            if (c.Map.Cameras.Count == 0) sp.Children.Add(Ui.Muted("No cameras in your smart-home hub yet. Add them through your camera bridge (the Setup page, step 2).", 12.5));
             else sp.Children.Add(Columns(4, c.Map.Cameras.Take(4).Select(cam => (UIElement)Tile(cam, keep, 130, true)).ToArray()));
             return Scroll(sp);
         }
@@ -374,8 +374,8 @@ namespace HallowHome
         Border FeederCard(bool full)
         {
             var f = c.Feeder; var sp = new StackPanel();
-            if (!f.Present) { sp.Children.Add(Head("bowl-food", "Feeder", null, null)); sp.Children.Add(Ui.Muted("No feeder found in Home Assistant. Install the community Petlibro integration (HACS) and sign in there; or map the entities on the Devices page.", 12)); return Ui.Card(sp); }
-            sp.Children.Add(Head("bowl-food", "Feeder", "Petlibro Granary (community integration)", !f.Online ? "Red" : f.Jam || c.Active.Any(a => a.Rule == "jam") ? "Red|Needs a look" : f.FoodLow ? "Amber|Needs a look" : "Green"));
+            if (!f.Present) { sp.Children.Add(Head("bowl-food", "Feeder", null, null)); sp.Children.Add(Ui.Muted("No feeder found in your smart-home hub. Add it there (the Setup page, step 3), or map the entities on the Devices page.", 12)); return Ui.Card(sp); }
+            sp.Children.Add(Head("bowl-food", "Feeder", "Smart feeder with camera", !f.Online ? "Red" : f.Jam || c.Active.Any(a => a.Rule == "jam") ? "Red|Needs a look" : f.FoodLow ? "Amber|Needs a look" : "Green"));
             var nx = f.Next == null ? "-" : Fmt.Clock(f.Next, c.Now()) + (f.NextGrams != null ? " (" + Read.Num(f.NextGrams.Value) + " g)" : "");
             sp.Children.Add(KV("Next meal", nx, null, null, 110));
             sp.Children.Add(KV("Fed today", f.FedTodayText(c.S.GramsPerPortion), null, null, 110));
@@ -400,9 +400,9 @@ namespace HallowHome
         Border FountainCard(bool full)
         {
             var w = c.Fountain; var sp = new StackPanel();
-            if (!w.Present) { sp.Children.Add(Head("droplet", "Fountain", null, null)); sp.Children.Add(Ui.Muted("No fountain found in Home Assistant. The community Petlibro integration (HACS) adds the Dockstream; or map the entities on the Devices page.", 12)); return Ui.Card(sp); }
+            if (!w.Present) { sp.Children.Add(Head("droplet", "Fountain", null, null)); sp.Children.Add(Ui.Muted("No fountain found in your smart-home hub. Add it there (the Setup page, step 3), or map the entities on the Devices page.", 12)); return Ui.Card(sp); }
             var problems = w.Explain(c.IntakeLow);
-            sp.Children.Add(Head("droplet", "Fountain", "Petlibro Dockstream 2 (community integration)", !w.Online ? "Red" : w.WaterLow || w.PumpOn == false ? "Red|Needs a look" : problems.Count > 0 ? "Amber|Check" : "Green"));
+            sp.Children.Add(Head("droplet", "Fountain", "Smart water fountain", !w.Online ? "Red" : w.WaterLow || w.PumpOn == false ? "Red|Needs a look" : problems.Count > 0 ? "Amber|Check" : "Green"));
             sp.Children.Add(KV("Water", w.WaterText ?? "-", w.WaterLow ? "low" : null, w.WaterLow ? "Red" : null, 110));
             if (w.WaterPct != null) sp.Children.Add(KV("", Bar(w.WaterPct, w.WaterLow ? "Red" : "Blue"), 110));
             var intake = w.IntakeToday == null ? "-" : Read.Num(w.IntakeToday.Value) + " " + w.Unit;
@@ -420,15 +420,15 @@ namespace HallowHome
         Border LockCard(bool full)
         {
             var l = c.Lock; var sp = new StackPanel();
-            sp.Children.Add(Head(l.Kind == "ha" ? "lock" : "bluetooth-b", "Door lock", "Wyze Lock Bolt", null));
+            sp.Children.Add(Head(l.Kind == "ha" ? "lock" : "bluetooth-b", "Door lock", "Bluetooth smart lock", null));
             sp.Children.Add(Ui.T(l.Title, 13.5, true, l.Kind == "ha" ? Ui.R(l.State == "locked" ? "Green" : "Amber") : Ui.R("Lilac"), 6));
-            sp.Children.Add(Ui.Muted(full ? l.Text : "Bluetooth only: Home Assistant and Wyze's cloud can't reach it. Lock and unlock it with the Wyze app at the door.", 12));
+            sp.Children.Add(Ui.Muted(full ? l.Text : "Bluetooth only: your hub and the lock maker's cloud can't reach it. Lock and unlock it with the lock's own app at the door.", 12));
             if (!full) { var b = Ui.Ghost("Why?", () => Show("lock")); b.HorizontalAlignment = HorizontalAlignment.Left; b.Margin = new Thickness(-10, 8, 0, 0); if (l.Kind != "ha") sp.Children.Add(b); }
             return Ui.Card(sp);
         }
         FrameworkElement PetsPage(HashSet<string> keep)
         {
-            var sp = PageBody("Pets", "The feeder and the fountain, from the community Petlibro integration in Home Assistant.");
+            var sp = PageBody("Pets", "The feeder and the fountain, through your smart-home hub.");
             SetupNote(sp);
             var feederCol = new StackPanel(); feederCol.Children.Add(FeederCard(true));
             if (c.Feeder.Camera != null) { var t = Tile(c.Feeder.Camera, keep, 220, true); t.Margin = new Thickness(0, 12, 0, 0); feederCol.Children.Add(t); }
@@ -464,11 +464,11 @@ namespace HallowHome
         Border ScheduleCard()
         {
             var v = c.Feeder.Schedule; var sp = new StackPanel();
-            sp.Children.Add(Head("calendar-days", "Feeding schedule", "The feeder's own plan, read from Home Assistant", null));
-            if (!v.Present) { sp.Children.Add(Ui.Muted("No feeding schedule found. Newer versions of the community Petlibro integration list the feeder's plan on a \"Feeding schedule\" sensor - update it in HACS, or map the sensor on the Devices page.", 12)); return Ui.Card(sp); }
+            sp.Children.Add(Head("calendar-days", "Feeding schedule", "The feeder's own plan, read from your hub", null));
+            if (!v.Present) { sp.Children.Add(Ui.Muted("No feeding schedule found. Newer versions of the feeder's integration in your hub list its plan on a \"Feeding schedule\" sensor - update the integration, or map the sensor on the Devices page.", 12)); return Ui.Card(sp); }
             if (!v.On) sp.Children.Add(Ui.Note("The feeder's schedule is switched off: no scheduled meals dispense.", "Amber", "AmberBg"));
             bool edit = c.ScheduleEditable == true && c.Connected;
-            if (!edit) sp.Children.Add(Ui.Muted(c.ScheduleEditable == false ? "Read-only: the Petlibro integration in your Home Assistant doesn't offer schedule changes (newer versions do - update it in HACS). Change meals in the Petlibro app meanwhile." : "Read-only for now: Hallow Home couldn't ask Home Assistant which services it has.", 11.5, 6));
+            if (!edit) sp.Children.Add(Ui.Muted(c.ScheduleEditable == false ? "Read-only: the feeder's integration in your hub doesn't offer schedule changes (newer versions do - update it). Change meals in the feeder's own app meanwhile." : "Read-only for now: Hallow Home couldn't ask your hub which services it has.", 11.5, 6));
             if (v.Plans.Count == 0) sp.Children.Add(Ui.Muted("No meals scheduled.", 12));
             foreach (var p in v.Plans)
             {
@@ -492,7 +492,7 @@ namespace HallowHome
                 d.Children.Add(t); sp.Children.Add(d); if (btns != null) sp.Children.Add(btns);
             }
             if (edit) { var add = Ui.Btn("Add a meal", () => AskPlan(null)); add.HorizontalAlignment = HorizontalAlignment.Left; add.Margin = new Thickness(0, 8, 0, 0); sp.Children.Add(add); }
-            sp.Children.Add(Ui.Muted(edit ? "Changes go to the feeder through the Petlibro integration in Home Assistant - each one only after you confirm it." : "Hallow Home shows the plan the feeder follows; it can't change it here.", 11.5, 0));
+            sp.Children.Add(Ui.Muted(edit ? "Changes go to the feeder through your smart-home hub - each one only after you confirm it." : "Hallow Home shows the plan the feeder follows; it can't change it here.", 11.5, 0));
             return Ui.Card(sp);
         }
         void AskPlan(FeedPlan p)
@@ -525,7 +525,7 @@ namespace HallowHome
             }
             var on = c.S.RuleOn("water-low");
             sp.Children.Add(KV("Low water", on ? "alert under " + c.S.WaterLowPct + "%" : "alert off", w.WaterLow ? "low now" : w.WaterText != null ? "now " + w.WaterText : null, w.WaterLow ? "Red" : null, 110));
-            sp.Children.Add(Ui.Muted(w.Filter.Own || w.Cleaning.Own ? "Your own intervals (Settings > Pets) count from the day you press the button." : "From the fountain's own counters: reset them in the Petlibro app (or Home Assistant's reset buttons) after a change.", 11.5, 0));
+            sp.Children.Add(Ui.Muted(w.Filter.Own || w.Cleaning.Own ? "Your own intervals (Settings > Pets) count from the day you press the button." : "From the fountain's own counters: reset them in the fountain's own app (or the hub's reset buttons) after a change.", 11.5, 0));
             return Ui.Card(sp);
         }
 
@@ -537,7 +537,7 @@ namespace HallowHome
             var sp = PageBody("Cameras", "Live while this page is open; paused while you play, and when the window is hidden or minimised. Click one for the big view, full screen, a snapshot and sound.");
             SetupNote(sp);
             var cams = c.Map.Cameras;
-            if (cams.Count == 0) sp.Children.Add(Ui.Muted("No camera entities in Home Assistant yet. docker-wyze-bridge serves your Wyze cameras as RTSP / WebRTC / HLS; add each to HA (the Setup page, step 2).", 12.5));
+            if (cams.Count == 0) sp.Children.Add(Ui.Muted("No cameras in your smart-home hub yet. Your camera bridge serves each camera's stream; add each one to the hub (the Setup page, step 2).", 12.5));
             else
             {
                 int n = c.S.GridSize == 3 ? 3 : 2, per = n * n, pages = (cams.Count + per - 1) / per;
@@ -574,7 +574,7 @@ namespace HallowHome
             var sp = new StackPanel();
             if (string.IsNullOrWhiteSpace(c.S.RecordingsFolder))
             {
-                sp.Children.Add(Ui.Muted("Hallow Home doesn't record - docker-wyze-bridge or Home Assistant can, on the NAS. Set \"Recordings folder\" in Settings (e.g. a share like \\\\nas\\docker\\wyze-bridge\\recordings) and the newest files show here.", 12.5));
+                sp.Children.Add(Ui.Muted("Hallow Home doesn't record - your camera bridge or hub can, on the NAS. Set \"Recordings folder\" in Settings (e.g. a share like \\\\nas\\recordings) and the newest files show here.", 12.5));
                 return sp;
             }
             string err = null; var list = Snap.On ? new List<Recording>() : Cams.List(c.S.RecordingsFolder, 60, out err);
@@ -607,9 +607,9 @@ namespace HallowHome
             var full = Ui.Btn("Full screen", () => OpenFull(cam), true); full.IsEnabled = cam.Available && kind != null;
             var snap = Ui.Btn("Snapshot", () => SaveSnapshot(cam)); snap.IsEnabled = cam.Available && (c.Connected || pv != null);
             var mute = Ui.Btn(bigMuted ? "Unmute" : "Mute", () => { bigMuted = !bigMuted; var p = BigPlayer; if (p != null) p.SetMuted(bigMuted); BuildPage(); });
-            mute.IsEnabled = pv != null; mute.ToolTip = pv != null ? (bigMuted ? "Muted - click for the camera's sound" : "Sound on") : "MJPEG pictures have no sound - the bridge's WebRTC / HLS players do (Settings > Cameras)";
+            mute.IsEnabled = pv != null; mute.ToolTip = pv != null ? (bigMuted ? "Muted - click for the camera's sound" : "Sound on") : "The hub's light pictures have no sound - the camera bridge's live video does (Settings > Cameras)";
             var row = Wrap(Ui.Ghost("All cameras", () => { camera = null; BuildPage(); }), full, snap, mute); row.Margin = new Thickness(0, 12, 0, 0); sp.Children.Add(row);
-            sp.Children.Add(Ui.Muted("Snapshots go to Pictures\\Hallow Home. Sound starts muted every time. " + (c.BridgeWebRtc == null && c.BridgeHls == null ? "With docker-wyze-bridge's address (Setup, step 2) you get its WebRTC / HLS players - smoother, and with sound." : "Stream: " + SourceSummary() + "."), 12, 0));
+            sp.Children.Add(Ui.Muted("Snapshots go to Pictures\\Hallow Home. Sound starts muted every time. " + (c.BridgeWebRtc == null && c.BridgeHls == null ? "With your camera bridge's address (Setup, step 2) you get its live video - smoother, and with sound." : "Stream: " + SourceSummary() + "."), 12, 0));
             return Scroll(sp);
         }
         public FullView OpenFull(Entity cam, bool show = true)
@@ -625,24 +625,24 @@ namespace HallowHome
         // ================= Lock
         FrameworkElement LockPage()
         {
-            var sp = PageBody("Lock", "The Wyze Lock Bolt, honestly.");
+            var sp = PageBody("Lock", "Your door lock, honestly.");
             var l = c.Lock;
             var card = new StackPanel();
-            card.Children.Add(Head(l.Kind == "ha" ? "lock" : "bluetooth-b", l.Title, "Wyze Lock Bolt", null));
+            card.Children.Add(Head(l.Kind == "ha" ? "lock" : "bluetooth-b", l.Title, "Bluetooth smart lock", null));
             card.Children.Add(Ui.T(l.Text, 12.5, false, Ui.R("TextSoft"), 8));
             if (l.Kind == "ha" && l.CanControl)
             {
-                var lk = Ui.Btn("Lock", () => Say(c.LockAction(true) ?? "Asked Home Assistant to lock it."));
-                var ul = Ui.Danger("Unlock", () => { if (Dialogs.Confirm(this, "Unlock the door?", "Home Assistant will ask the lock to unlock now. Only do this if you can see who's at the door.", "Unlock", true)) Say(c.LockAction(false) ?? "Asked Home Assistant to unlock it."); });
+                var lk = Ui.Btn("Lock", () => Say(c.LockAction(true) ?? "Asked your hub to lock it."));
+                var ul = Ui.Danger("Unlock", () => { if (Dialogs.Confirm(this, "Unlock the door?", "Your hub will ask the lock to unlock now. Only do this if you can see who's at the door.", "Unlock", true)) Say(c.LockAction(false) ?? "Asked your hub to unlock it."); });
                 card.Children.Add(Wrap(lk, ul));
             }
             sp.Children.Add(Ui.Card(card));
             sp.Children.Add(Section("Why it can't be controlled from here"));
             sp.Children.Add(Bullets(new[] {
-                "The Lock Bolt has no Wi-Fi and doesn't use a Wyze hub or gateway. It only talks Bluetooth Low Energy, to a phone within a few metres.",
-                "Wyze's cloud never hears from it, so Wyze's API - and the community Wyze integration for Home Assistant, which uses that API - can't see or move it.",
-                "No maintained Home Assistant integration for it could be verified (late 2026). One person reported controlling theirs with their own Bluetooth setup; nothing published or reviewed.",
-                "So: use the Wyze app (or the fingerprint pad) at the door. Hallow Home won't pretend to know whether it's locked." }));
+                "The lock has no Wi-Fi and doesn't use a hub or gateway from its maker. It only talks Bluetooth Low Energy, to a phone within a few metres.",
+                "The maker's cloud never hears from it, so the maker's API - and the community integration for your smart-home hub, which uses that API - can't see or move it.",
+                "No maintained smart-home hub integration for it could be verified (late 2026). One person reported controlling theirs with their own Bluetooth setup; nothing published or reviewed.",
+                "So: use the lock's own app (or the fingerprint pad) at the door. Hallow Home won't pretend to know whether it's locked." }));
             sp.Children.Add(Section("Maybe later"));
             sp.Children.Add(Ui.Muted(LockInfo.Later, 12.5));
             return Scroll(sp);
@@ -684,7 +684,7 @@ namespace HallowHome
                 var sw = Ui.Switch(r[1] + " - " + r[2], c.S.RuleOn(id) && (id != "motion-away" || c.S.MotionAlerts), on => { if (on) c.S.RulesOff.Remove(id); else if (!c.S.RulesOff.Contains(id)) c.S.RulesOff.Add(id); if (id == "motion-away") c.S.MotionAlerts = on; c.S.Save(); c.Recompute(); });
                 sp.Children.Add(sw);
             }
-            sp.Children.Add(Ui.Muted("Thresholds: food and water low under " + c.S.FoodLowPct + " / " + c.S.WaterLowPct + "%, pump stopped for " + c.S.PumpOffMinutes + " min, filter / cleaning with " + c.S.FilterDueDays + " days left, a camera offline for " + c.S.CameraOfflineMinutes + " min, a missed meal checked " + c.S.JamGraceMinutes + " min after its time, intake under " + c.S.IntakeLowPct + "% of usual (after 15:00, once 3 days are known). \"Away\" = everyone's person entity in Home Assistant is away, or \"I'm away\" below. Hallow Places can tell Hallow Home later.", 11.5, 4));
+            sp.Children.Add(Ui.Muted("Thresholds: food and water low under " + c.S.FoodLowPct + " / " + c.S.WaterLowPct + "%, pump stopped for " + c.S.PumpOffMinutes + " min, filter / cleaning with " + c.S.FilterDueDays + " days left, a camera offline for " + c.S.CameraOfflineMinutes + " min, a missed meal checked " + c.S.JamGraceMinutes + " min after its time, intake under " + c.S.IntakeLowPct + "% of usual (after 15:00, once 3 days are known). \"Away\" = everyone's person entity in your hub is away, or \"I'm away\" below. Hallow Places can tell Hallow Home later.", 11.5, 4));
             sp.Children.Add(Ui.Switch("I'm away (for motion alerts and \"everyone's away\" automations)", c.S.Away, on => c.SetAway(on)));
             return Scroll(sp);
         }
@@ -703,7 +703,7 @@ namespace HallowHome
         string newWhen = "alert:water-low", newThen = "notify"; double newRepeat = 12;
         FrameworkElement AutomationsPage()
         {
-            var sp = PageBody("Automations", "Simple \"when this, then that\" rules. They run inside Hallow Home, only while it's running - for anything that must happen when the PC is off, make an automation in Home Assistant itself.");
+            var sp = PageBody("Automations", "Simple \"when this, then that\" rules. They run inside Hallow Home, only while it's running - for anything that must happen when the PC is off, make an automation in your smart-home hub itself.");
             foreach (var r in c.S.Automations.ToList())
             {
                 var rr = r; var d = new DockPanel { Margin = new Thickness(0, 0, 0, 8) };
@@ -712,7 +712,7 @@ namespace HallowHome
                 var sw = Ui.Switch(AutomationEngine.Describe(r), r.On, on => { rr.On = on; c.S.Save(); BuildPage(); }); d.Children.Add(sw);
                 var card = Ui.Card(d, 12); card.Padding = new Thickness(16, 8, 10, 8); card.Margin = new Thickness(0, 0, 0, 8); sp.Children.Add(card);
                 if (bad != null && r.On) sp.Children.Add(Ui.Muted("Not running: " + bad, 11.5, 6));
-                else if (bad != null) sp.Children.Add(Ui.Muted(r.Then.StartsWith("service:") ? "Pick the camera power switches below (the Wyze integration's switch.* entities) to use this one." : bad, 11.5, 6));
+                else if (bad != null) sp.Children.Add(Ui.Muted(r.Then.StartsWith("service:") ? "Pick the camera power switches below to use this one." : bad, 11.5, 6));
             }
             sp.Children.Add(Section("Add a rule"));
             sp.Children.Add(Ui.Muted("When", 12, 4));
@@ -745,7 +745,7 @@ namespace HallowHome
         // ================= Devices (the mapping layer)
         FrameworkElement DevicesPage()
         {
-            var sp = PageBody("Devices", "Which Home Assistant entity is what. Hallow Home guesses from the entity's domain, device class and name (the community integrations name things differently between versions); pick another one, or \"none\", wherever it guessed wrong.");
+            var sp = PageBody("Devices", "Which entity in your smart-home hub is what. Hallow Home guesses from the entity's domain, device class and name (the community integrations name things differently between versions); pick another one, or \"none\", wherever it guessed wrong.");
             SetupNote(sp);
             string dev = null;
             foreach (var r in Roles.All)
@@ -761,7 +761,7 @@ namespace HallowHome
                     v.Inlines.Add(new System.Windows.Documents.Run(e.Id) { FontFamily = Ui.Mono, FontSize = 12 });
                     v.Inlines.Add(new System.Windows.Documents.Run("   " + (e.State ?? "") + (e.Unit != null ? " " + e.Unit : "")) { FontSize = 11.5, Foreground = Ui.R(e.Available ? "Muted" : "Red") });
                 }
-                else v.Inlines.Add(new System.Windows.Documents.Run(c.Map.Missing.Contains(r.Id) ? "the picked entity isn't in Home Assistant any more" : manual ? "none (you said so)" : "not found") { FontSize = 12, Foreground = Ui.R(c.Map.Missing.Contains(r.Id) ? "Red" : "Faint") });
+                else v.Inlines.Add(new System.Windows.Documents.Run(c.Map.Missing.Contains(r.Id) ? "the picked entity isn't in your hub any more" : manual ? "none (you said so)" : "not found") { FontSize = 12, Foreground = Ui.R(c.Map.Missing.Contains(r.Id) ? "Red" : "Faint") });
                 if (manual) v.Inlines.Add(new System.Windows.Documents.Run("   picked by you") { FontSize = 11.5, Foreground = Ui.R("Lilac") });
                 Grid.SetColumn(v, 1); g.Children.Add(v);
                 var role = r; var pick = Ui.Ghost("Change…", null); pick.Margin = new Thickness(8, 0, 0, 0); pick.Click += (s, ev) => PickMenu(pick, role);
@@ -939,7 +939,7 @@ namespace HallowHome
         FrameworkElement SettingsPage()
         {
             var sp = PageBody("Settings", null);
-            sp.Children.Add(Section("Home Assistant"));
+            sp.Children.Add(Section("Smart-home hub"));
             sp.Children.Add(Ui.Muted("Home Assistant runs on your NAS (it isn't part of Hallow Home - NAS-SETUP.md explains the Docker setup). Hallow Home uses its REST and WebSocket APIs with a long-lived access token: in Home Assistant open your profile > Security > Long-lived access tokens > Create token.", 12, 8));
             var url = Ui.Field(c.S.HaUrl ?? "", 360);
             sp.Children.Add(KV("Address", url));
@@ -955,7 +955,7 @@ namespace HallowHome
             sp.Children.Add(Section("Cameras"));
             var rtc = Ui.Field(c.S.BridgeWebRtc ?? "", 360); var hlsF = Ui.Field(c.S.BridgeHls ?? "", 360);
             sp.Children.Add(KV("Bridge WebRTC", rtc)); sp.Children.Add(KV("Bridge HLS", hlsF));
-            sp.Children.Add(KV("", Ui.Muted("Optional: docker-wyze-bridge's players on your network - WebRTC http://nas:8889, HLS http://nas:8888. Keep them off the internet.", 11.5)));
+            sp.Children.Add(KV("", Ui.Muted("Optional: your camera bridge's players on your network - like http://nas:8889 and http://nas:8888. Keep them off the internet.", 11.5)));
             var rec = Ui.Field(c.S.RecordingsFolder ?? "", 360);
             sp.Children.Add(KV("Recordings folder", rec));
             sp.Children.Add(Wrap(Ui.Btn("Save", () =>
@@ -964,9 +964,9 @@ namespace HallowHome
                 Say((a.Length > 0 && c.S.BridgeWebRtc == null) || (b.Length > 0 && c.S.BridgeHls == null) ? "A bridge address should look like http://nas:8889." : "Saved."); BuildPage();
             })));
             var modes = new WrapPanel { Margin = new Thickness(0, 8, 0, 0) }; var psl = Ui.Muted("Picture source   ", 12.5); psl.VerticalAlignment = VerticalAlignment.Center; psl.Margin = new Thickness(0, 0, 0, 6); modes.Children.Add(psl);
-            foreach (var m in new[] { new[] { "auto", "Auto (what the bridge offers)" }, new[] { "webrtc", "WebRTC" }, new[] { "hls", "HLS" }, new[] { "mjpeg", "Home Assistant (MJPEG)" } }) { var mm = m[0]; modes.Children.Add(Chip(m[1], c.S.StreamMode == mm, () => { c.S.StreamMode = mm; c.S.Save(); BuildPage(); })); }
+            foreach (var m in new[] { new[] { "auto", "Auto (what the bridge offers)" }, new[] { "webrtc", "Smooth video" }, new[] { "hls", "Compatible video" }, new[] { "mjpeg", "Light pictures (hub)" } }) { var mm = m[0]; modes.Children.Add(Chip(m[1], c.S.StreamMode == mm, () => { c.S.StreamMode = mm; c.S.Save(); BuildPage(); })); }
             sp.Children.Add(modes);
-            sp.Children.Add(Ui.Muted("Auto: the grid uses Home Assistant's light MJPEG pictures; the big view and full screen use the bridge's WebRTC, else HLS, else MJPEG. Players always start muted. Now: " + SourceSummary() + ".", 11.5, 4));
+            sp.Children.Add(Ui.Muted("Auto: the grid uses the hub's light pictures; the big view and full screen use the bridge's smooth video, else compatible video, else light pictures. Players always start muted. Now: " + SourceSummary() + ".", 11.5, 4));
 
             sp.Children.Add(Section("Pets"));
             var gpp = Ui.Field(Read.Num(c.S.GramsPerPortion), 70); var maxp = Ui.Field(c.S.MaxPortions.ToString(), 70);
@@ -996,6 +996,16 @@ namespace HallowHome
             sp.Children.Add(Ui.Switch("Start Hallow Home with Windows (in the tray) - alerts and automations only run while it runs", c.StartsWithWindows(), on => c.SetStartWithWindows(on)));
             sp.Children.Add(Wrap(Ui.Btn("Check for updates", () => c.CheckForUpdate(true)), Ui.Btn("Open data folder", () => { try { Directory.CreateDirectory(HomeSettings.Dir); Process.Start("explorer.exe", "\"" + HomeSettings.Dir + "\""); } catch { } })));
             sp.Children.Add(Ui.Muted("Family link: other Hallow apps (Hub's tray, later Remote's phone page) see counts and alert flags only - never camera addresses or the token. Feeding over the link needs an explicit confirm.", 11.5, 0));
+            // 1.3.1: the one place that names what powers Hallow Home (everyday screens say "your smart-home hub", "your camera bridge")
+            sp.Children.Add(Section("About"));
+            sp.Children.Add(Ui.Muted("Hallow Home " + Program.Version + ". What powers it - the services it works through and the parts it ships with:", 12, 6));
+            sp.Children.Add(Bullets(new[] {
+                "Smart-home hub: Home Assistant, on your NAS (not included) - its REST and WebSocket APIs, with your long-lived access token.",
+                "Camera bridge: docker-wyze-bridge, on your NAS (not included) - WebRTC / HLS players and RTSP streams for your Wyze cameras; the Setup page's snippet is for Synology Container Manager.",
+                "Pet feeder and fountain: the community Petlibro integration for Home Assistant (HACS, unofficial). Other Wyze devices: the community Wyze integration.",
+                "Live video player: Microsoft Edge WebView2 (the runtime built into Windows; its SDK files ship with Hallow Home under Microsoft's licence - WebView2-LICENSE.txt).",
+                "Icons: Font Awesome Free (CC BY 4.0 - FontAwesome-LICENSE.txt).",
+                "Alerts to your phone, only if you switch them on: a Discord webhook and ntfy." }));
             return Scroll(sp);
         }
     }

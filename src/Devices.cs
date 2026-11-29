@@ -232,10 +232,10 @@ namespace HallowHome
             var fe = m.Get("fountain.filter"); var ce = m.Get("fountain.cleaning");
             if (f.Present && (s.OwnReminders || fe == null || !fe.Available))
             { f.Filter = Reminder.Interval("filter", s.FilterEveryDays, s.FilterChangedOn, now, s.FilterDueDays); f.FilterDue = f.Filter.Due; f.FilterText = f.Filter.Text; }
-            else f.Filter = new Reminder { Kind = "filter", Due = f.FilterDue, Text = f.FilterText, Source = "the fountain (Petlibro integration)", Started = true };
+            else f.Filter = new Reminder { Kind = "filter", Due = f.FilterDue, Text = f.FilterText, Source = "the fountain's own counter", Started = true };
             if (f.Present && (s.OwnReminders || ce == null || !ce.Available))
             { f.Cleaning = Reminder.Interval("cleaning", s.CleanEveryDays, s.CleanedOn, now, s.FilterDueDays); f.CleaningDue = f.Cleaning.Due; f.CleaningText = f.Cleaning.Text; }
-            else f.Cleaning = new Reminder { Kind = "cleaning", Due = f.CleaningDue, Text = f.CleaningText, Source = "the fountain (Petlibro integration)", Started = true };
+            else f.Cleaning = new Reminder { Kind = "cleaning", Due = f.CleaningDue, Text = f.CleaningText, Source = "the fountain's own counter", Started = true };
             var p = m.Get("fountain.pump"); f.PumpOn = Read.Running(p); if (p != null && p.Available) { f.PumpText = f.PumpOn == true ? "Running" : f.PumpOn == false ? "Stopped" : Read.Nice(p.State); f.PumpSince = p.Changed; }
             var i = m.Get("fountain.intake"); if (i != null && i.Num != null) { f.IntakeToday = i.Num; f.Unit = i.Unit ?? "ml"; }
             if (h != null) f.IntakeAvg = h.Avg7(now.Date);
@@ -251,7 +251,7 @@ namespace HallowHome
             if (FilterDue) l.Add("The filter is due for a change (" + (FilterText ?? "now") + ") - an old filter lets hair and scale through and cats may drink less.");
             if (CleaningDue) l.Add("It's time to clean the fountain (" + (CleaningText ?? "now") + ") - rinse the tank and the pump; slime builds up in a week or two.");
             if (intakeLow) l.Add("Your cat has drunk less than usual today compared with the last 7 days. Often nothing (wet food, cooler weather, another bowl), but keep an eye on them. This is not medical advice - call your vet if you're worried.");
-            if (IrregularCount != null && IrregularCount > 0) l.Add("Petlibro's own app counts " + IrregularCount + " irregularit" + (IrregularCount == 1 ? "y" : "ies") + " - its measure for unusual drinking visits or pump hiccups. The lines above are Hallow Home's own checks.");
+            if (IrregularCount != null && IrregularCount > 0) l.Add("The fountain's own app counts " + IrregularCount + " irregularit" + (IrregularCount == 1 ? "y" : "ies") + " - its measure for unusual drinking visits or pump hiccups. The lines above are Hallow Home's own checks.");
             return l;
         }
     }

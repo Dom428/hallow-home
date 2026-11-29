@@ -49,7 +49,7 @@ namespace HallowHome
         {
             var l = new List<Entity>();
             var arr = js.DeserializeObject(json) as object[];
-            if (arr == null) throw new FormatException("Home Assistant didn't send a list of states.");
+            if (arr == null) throw new FormatException("Your smart-home hub didn't send a list of states.");
             foreach (var o in arr) { var e = From(o as Dictionary<string, object>); if (e != null) l.Add(e); }
             return l;
         }
@@ -109,16 +109,16 @@ namespace HallowHome
             if (we != null && we.Response is HttpWebResponse)
             {
                 var code = (int)((HttpWebResponse)we.Response).StatusCode; we.Response.Close();
-                if (code == 401 || code == 403) return new HaException("Home Assistant refused the token (" + code + "). Make a new long-lived access token in your HA profile (Security tab) and paste it again.", code);
-                if (code == 404) return new HaException("Home Assistant answered 404 - is that the right address (port 8123)?", code);
-                if (code >= 300 && code < 400) return new HaException("The address redirects (" + code + ") - often a login page in front of Home Assistant (Cloudflare Access). Use the address Hallow Home can reach directly, or a service token.", code);
-                return new HaException("Home Assistant answered " + code + ".", code);
+                if (code == 401 || code == 403) return new HaException("Your smart-home hub refused the token (" + code + "). Make a new long-lived access token in your hub profile (Security tab) and paste it again.", code);
+                if (code == 404) return new HaException("Your smart-home hub answered 404 - is that the right address (port 8123)?", code);
+                if (code >= 300 && code < 400) return new HaException("The address redirects (" + code + ") - often a sign-in page in front of your hub. Use the address Hallow Home can reach directly. Details: an access gate such as Cloudflare Access.", code);
+                return new HaException("Your smart-home hub answered " + code + ".", code);
             }
-            if (we != null && we.Status == WebExceptionStatus.Timeout) return new HaException("Home Assistant didn't answer in time.", 0);
+            if (we != null && we.Status == WebExceptionStatus.Timeout) return new HaException("Your smart-home hub didn't answer in time.", 0);
             if (we != null && (we.Status == WebExceptionStatus.NameResolutionFailure)) return new HaException("That address can't be found on this network.", 0);
-            if (we != null && we.Status == WebExceptionStatus.ConnectFailure) return new HaException("Nothing answered at that address - is Home Assistant running?", 0);
+            if (we != null && we.Status == WebExceptionStatus.ConnectFailure) return new HaException("Nothing answered at that address - is your smart-home hub running?", 0);
             if (we != null && (we.Status == WebExceptionStatus.TrustFailure || we.Status == WebExceptionStatus.SecureChannelFailure)) return new HaException("The HTTPS certificate isn't trusted.", 0);
-            return new HaException("Couldn't reach Home Assistant: " + Family.OneLine(e.Message), 0);
+            return new HaException("Couldn't reach your smart-home hub. Details: " + Family.OneLine(e.Message), 0);
         }
         public string Get(string path)
         {
@@ -145,7 +145,7 @@ namespace HallowHome
         public string Check()
         {
             var r = Get("/api/");
-            if (!r.Contains("API running")) throw new HaException("That doesn't look like Home Assistant's API.", 0);
+            if (!r.Contains("API running")) throw new HaException("That doesn't look like your smart-home hub. Details: no Home Assistant API at that address.", 0);
             return null;
         }
         public string Version() { try { var d = new JavaScriptSerializer().Deserialize<Dictionary<string, object>>(Get("/api/config")); object v; return d != null && d.TryGetValue("version", out v) ? v as string : null; } catch { return null; } }
@@ -162,7 +162,7 @@ namespace HallowHome
         {
             if (!ValidEntityId(entityId)) throw new HaException("Bad entity id.", 0);
             var r = (Post("/api/template", Family.Json(new Dictionary<string, object> { { "template", "{{ device_id('" + entityId + "') }}" } })) ?? "").Trim();
-            if (r.Length == 0 || r == "None" || !Regex.IsMatch(r, "^[A-Za-z0-9]+$")) throw new HaException("Home Assistant doesn't know which device that entity belongs to.", 0);
+            if (r.Length == 0 || r == "None" || !Regex.IsMatch(r, "^[A-Za-z0-9]+$")) throw new HaException("Your smart-home hub doesn't know which device that entity belongs to.", 0);
             return r;
         }
         // 1.2, the wizard's first test (no token yet): is that Home Assistant? Its web app's /manifest.json says "Home Assistant";
@@ -220,13 +220,13 @@ namespace HallowHome
             using (var w = new ClientWebSocket())
             {
                 ws = w; w.Options.KeepAliveInterval = TimeSpan.FromSeconds(30); w.Options.Proxy = null;
-                if (!w.ConnectAsync(new Uri(WsUrl(Url)), CancellationToken.None).Wait(TimeoutMs)) throw new HaException("Home Assistant's live updates didn't connect in time.", 0);
+                if (!w.ConnectAsync(new Uri(WsUrl(Url)), CancellationToken.None).Wait(TimeoutMs)) throw new HaException("The hub's live updates didn't connect in time.", 0);
                 var js = new JavaScriptSerializer { MaxJsonLength = 32 * 1024 * 1024 };
                 var first = js.Deserialize<Dictionary<string, object>>(Receive(w));
-                if (first == null || (first["type"] as string) != "auth_required") throw new HaException("That doesn't look like Home Assistant's WebSocket.", 0);
+                if (first == null || (first["type"] as string) != "auth_required") throw new HaException("The hub's live updates didn't answer as expected. Details: not a Home Assistant WebSocket.", 0);
                 Send(w, Family.Json(new Dictionary<string, object> { { "type", "auth" }, { "access_token", token } }));
                 var auth = js.Deserialize<Dictionary<string, object>>(Receive(w));
-                if (auth == null || (auth["type"] as string) != "auth_ok") throw new HaException("Home Assistant refused the token for live updates.", 401);
+                if (auth == null || (auth["type"] as string) != "auth_ok") throw new HaException("Your smart-home hub refused the token for live updates.", 401);
                 Send(w, "{\"id\":1,\"type\":\"subscribe_events\",\"event_type\":\"state_changed\"}");
                 IsLive = true; var h = Live; if (h != null) h(true, null);
                 while (!stop && w.State == WebSocketState.Open)

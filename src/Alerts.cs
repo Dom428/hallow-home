@@ -135,7 +135,7 @@ namespace HallowHome
             if (s.RuleOn("camera-offline"))
                 foreach (var c in m.Cameras)
                     if (!c.Available && now - c.Changed >= TimeSpan.FromMinutes(s.CameraOfflineMinutes))
-                        l.Add(new Alert { Key = "camera-offline:" + c.Id, Rule = "camera-offline", Title = c.Label + " is offline", Text = c.Label + " has been unavailable for " + Fmt.Ago(now - c.Changed) + ". Check its power and Wi-Fi, and that docker-wyze-bridge is running on the NAS." });
+                        l.Add(new Alert { Key = "camera-offline:" + c.Id, Rule = "camera-offline", Title = c.Label + " is offline", Text = c.Label + " has been unavailable for " + Fmt.Ago(now - c.Changed) + ". Check its power and Wi-Fi, and that your camera bridge is running on the NAS." });
             if (away && s.MotionAlerts && s.RuleOn("motion-away"))
                 foreach (var mo in m.Motion)
                     if (mo.Available && mo.On && now - mo.Changed < TimeSpan.FromMinutes(10))

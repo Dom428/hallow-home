@@ -18,15 +18,15 @@ using WF = System.Windows.Forms;
 
 [assembly: AssemblyTitle("Hallow Home")]
 [assembly: AssemblyProduct("Hallow Home")]
-[assembly: AssemblyDescription("Your smart-home and pet devices through Home Assistant, the Hallow way")]
-[assembly: AssemblyVersion("1.3.0.0")]
-[assembly: AssemblyFileVersion("1.3.0.0")]
+[assembly: AssemblyDescription("Your smart-home and pet devices, the Hallow way")]
+[assembly: AssemblyVersion("1.3.1.0")]
+[assembly: AssemblyFileVersion("1.3.1.0")]
 
 namespace HallowHome
 {
     public static class Program
     {
-        public const string Version = "1.3";
+        public const string Version = "1.3.1";
         [DllImport("user32.dll")] static extern bool SetProcessDpiAwarenessContext(IntPtr v);
 
         [STAThread]
@@ -96,6 +96,7 @@ namespace HallowHome
                 w3.Show("setup"); Snap.Save(w3, Path.Combine(dir, "setup-new" + sfx + ".png"), 1200, 2900);
                 w.Show("setup"); Snap.Save(w, Path.Combine(dir, "setup-tall" + sfx + ".png"), 1200, 2900);
                 w.Show("pets"); Snap.Save(w, Path.Combine(dir, "pets-tall" + sfx + ".png"), 1200, 1150);
+                w.Show("settings"); Snap.Save(w, Path.Combine(dir, "settings-tall" + sfx + ".png"), 1200, 1500);   // 1.3.1: down to About
                 c.S.GridSize = 3; w.Show("cameras"); Snap.Save(w, Path.Combine(dir, "cameras-3x3" + sfx + ".png"), 1200, 800); c.S.GridSize = 2;
                 Snap.Save(Dialogs.PlanWindow(c, c.Feeder.Schedule.Plans.FirstOrDefault(), null), Path.Combine(dir, "dialog-plan" + sfx + ".png"), 480, 0);
                 c.ScheduleEditable = false; w.Show("pets"); Snap.Save(w, Path.Combine(dir, "pets-readonly" + sfx + ".png"), 1200, 1150); c.ScheduleEditable = true;
@@ -204,10 +205,10 @@ namespace HallowHome
         // a change to the feeder's own schedule, through the Petlibro integration's services. Only ever after a confirm.
         public string ScheduleChange(PlanEdit e, bool confirmed, Action<string> done)
         {
-            if (!Connected || ha == null) return "Hallow Home isn't connected to Home Assistant.";
+            if (!Connected || ha == null) return "Hallow Home isn't connected to your smart-home hub.";
             var v = Feeder.Schedule;
-            if (!v.Present) return "No feeding schedule was found for the feeder (the Petlibro integration's Feeding schedule sensor).";
-            if (ScheduleEditable != true) return "The Petlibro integration in your Home Assistant doesn't offer schedule changes, so it's shown read-only. Change it in the Petlibro app, or update the integration.";
+            if (!v.Present) return "No feeding schedule was found for the feeder (its \"Feeding schedule\" sensor).";
+            if (ScheduleEditable != true) return "The feeder's integration in your hub doesn't offer schedule changes, so it's shown read-only. Change it in the feeder's own app, or update the integration.";
             var err = Schedule.Check(e, v, 48); if (err != null) return err;
             if (!confirmed) return "Schedule changes need a confirm.";
             var h = ha; var ent = v.Entity.Id;
@@ -252,7 +253,7 @@ namespace HallowHome
                 t.ContinueWith(r => { string msg; try { var f = Cams.SaveSnapshot(cam.Label, r.Result, null, ".png"); msg = "Saved " + Path.GetFileName(f) + " in Pictures\\Hallow Home."; } catch (Exception e) { msg = "Snapshot failed: " + Family.OneLine(e.Message); } ui.BeginInvoke(new Action(() => done(msg))); });
                 return;
             }
-            done("Snapshots need Home Assistant (or a bridge player) to be connected.");
+            done("Snapshots need your smart-home hub (or a camera bridge player) to be connected.");
         }
         public bool Away { get { return S.Away || Map.EveryoneAway == true; } }
         public DateTime? SnoozeUntil { get { DateTime d; return DateTime.TryParse(S.SnoozeUntil, System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.RoundtripKind, out d) && d > Now() ? d : (DateTime?)null; } }
@@ -383,9 +384,9 @@ namespace HallowHome
         // ---------------- Feed now: only ever after a confirm (the window's dialog, or the pipe's "confirm" word)
         public string FeedCheck(int portions)
         {
-            if (!Connected && !SnapMode) return "Hallow Home isn't connected to Home Assistant.";
+            if (!Connected && !SnapMode) return "Hallow Home isn't connected to your smart-home hub.";
             var btn = Map.Get("feeder.feed");
-            if (btn == null) return "No \"Feed now\" button was found for the feeder. Map it on the Devices page (the Petlibro integration's manual feed button).";
+            if (btn == null) return "No \"Feed now\" button was found for the feeder. Map it on the Devices page (the feeder's manual feed button).";
             if (!btn.Available) return "The feeder's Feed now button is unavailable right now (is the feeder online?).";
             if (portions < 1 || portions > S.MaxPortions) return "Pick 1 to " + S.MaxPortions + " portions.";
             if (portions > 1 && Map.Get("feeder.portion") == null) return "Only 1 portion: no portion setting was found for the feeder (map \"Portions for Feed now\" on the Devices page).";
