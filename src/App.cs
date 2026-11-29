@@ -19,14 +19,14 @@ using WF = System.Windows.Forms;
 [assembly: AssemblyTitle("Hallow Home")]
 [assembly: AssemblyProduct("Hallow Home")]
 [assembly: AssemblyDescription("Your smart-home and pet devices, the Hallow way")]
-[assembly: AssemblyVersion("1.3.1.0")]
-[assembly: AssemblyFileVersion("1.3.1.0")]
+[assembly: AssemblyVersion("1.3.2.0")]
+[assembly: AssemblyFileVersion("1.3.2.0")]
 
 namespace HallowHome
 {
     public static class Program
     {
-        public const string Version = "1.3.1";
+        public const string Version = "1.3.2";
         [DllImport("user32.dll")] static extern bool SetProcessDpiAwarenessContext(IntPtr v);
 
         [STAThread]
@@ -618,15 +618,15 @@ namespace HallowHome
                     S.LastUpdateCheck = DateTime.Now.ToString("o"); S.Save();
                     if (r == null) { if (manual) Say("Couldn't reach GitHub - try again later."); return; }
                     if (!Updater.IsNewer(r)) { if (manual) Say("You have the newest version (v" + Program.Version + ")."); return; }
-                    pending = r; if (main != null) main.ShowUpdate("Update to v" + r.Version.ToString(2));
-                    Say("Hallow Home v" + r.Version.ToString(2) + " is out - click Update at the bottom left.");
+                    pending = r; if (main != null) main.ShowUpdate("Update to v" + Updater.Ver(r.Version));
+                    Say("Hallow Home v" + Updater.Ver(r.Version) + " is out - click Update at the bottom left.");
                 }));
             }) { IsBackground = true }.Start();
         }
         public void InstallUpdate()
         {
             if (pending == null) return;
-            if (!Dialogs.Confirm(main, "Install Hallow Home v" + pending.Version.ToString(2) + "?", "It downloads from GitHub, checks the file and puts the new version in place. Your settings, token and alert history stay.", "Update", false)) return;
+            if (!Dialogs.Confirm(main, "Install Hallow Home v" + Updater.Ver(pending.Version) + "?", "It downloads from GitHub, checks the file and puts the new version in place. Your settings, token and alert history stay.", "Update", false)) return;
             var r = pending; Say("Updating...");
             new Thread(() => { var err = Updater.Install(r); ui.BeginInvoke(new Action(() => Say(err ?? "Installing the update..."))); }) { IsBackground = true }.Start();
         }

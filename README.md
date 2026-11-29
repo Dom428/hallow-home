@@ -24,6 +24,10 @@ included: [NAS-SETUP.md](NAS-SETUP.md) shows the Docker setup, and since 1.2 the
 - **Alerts and automations only run while Hallow Home runs** (it can start with Windows, in the tray). For anything that must work
   with the PC off, make an automation in Home Assistant itself.
 
+## What's new in 1.3.2
+
+- Update prompts show the full version number (e.g. v1.4.1).
+
 ## What's new in 1.3.1
 
 - Cleaner wording: Hallow's own names on everyday screens; the parts that power it are listed under Settings > About
