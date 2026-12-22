@@ -1,5 +1,5 @@
 ﻿// Hallow Home - the Hallow family link: a named pipe other Hallow apps talk to ("HallowFamily.Home.<user>": ping, status, feed,
-// open, menu, invoke, away, quit), "HallowHome.exe --cmd <line>" for scripts and status.json for apps that only read. Only this
+// open, menu, invoke, away on|off|auto [from <app>], quit), "HallowHome.exe --cmd <line>" for scripts and status.json for apps that only read. Only this
 // Windows user can open the pipe, never over the network. Status carries counts and alert flags only - never camera URLs or tokens.
 using System;
 using System.Collections.Generic;

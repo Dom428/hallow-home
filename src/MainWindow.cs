@@ -43,7 +43,7 @@ namespace HallowHome
             Rebuild();
             Action changed = () => Dispatcher.BeginInvoke(new Action(SoonRebuild));
             c.Changed += changed;
-            Closed += (s, e) => { c.Changed -= changed; StopFeeds(); c.MainClosed(); };
+            Closed += (s, e) => { c.Changed -= changed; StopFeeds(); c.OpenTimeline = null; c.MainClosed(); };
             // 1.2: hidden (to the tray) or minimised = every camera stream and player stops, to save bandwidth; back = they restart
             StateChanged += (s, e) => SetPaused(WindowState == WindowState.Minimized || !IsVisible);
             IsVisibleChanged += (s, e) => SetPaused(WindowState == WindowState.Minimized || !IsVisible);
@@ -143,6 +143,7 @@ namespace HallowHome
                 case "settings": el = SettingsPage(); break;
                 default: el = DashboardPage(keep); break;
             }
+            c.OpenTimeline = page == "cameras" && camera != null && !Paused && c.Game == null && !Snap.On ? camera : null;   // 1.4: refreshed while on screen
             foreach (var k in feeds.Keys.Where(k => !keep.Contains(k)).ToList()) { feeds[k].Stop(); feeds.Remove(k); }
             foreach (var k in players.Keys.Where(k => !keep.Contains(k)).ToList()) { players[k].Stop(); players.Remove(k); }
             var old = content.Child as ScrollViewer; double off = old != null && builtPage == page + camera ? old.VerticalOffset : 0; builtPage = page + camera;
@@ -263,7 +264,7 @@ namespace HallowHome
         public void SetPaused(bool p)
         {
             if (p == Paused) return; Paused = p;
-            if (p) StopFeeds(); else BuildPage();
+            if (p) { StopFeeds(); c.OpenTimeline = null; } else BuildPage();
         }
         static TextBlock Overlay(string text) { return new TextBlock { Text = text, Foreground = Brushes.White, FontSize = 13, VerticalAlignment = VerticalAlignment.Center, HorizontalAlignment = HorizontalAlignment.Center, TextWrapping = TextWrapping.Wrap, TextAlignment = TextAlignment.Center, Margin = new Thickness(10), IsHitTestVisible = false }; }
         public PlayerView BigPlayer { get { return players.Where(kv => kv.Key.EndsWith("|big")).Select(kv => kv.Value).FirstOrDefault(); } }
@@ -610,7 +611,102 @@ namespace HallowHome
             mute.IsEnabled = pv != null; mute.ToolTip = pv != null ? (bigMuted ? "Muted - click for the camera's sound" : "Sound on") : "The hub's light pictures have no sound - the camera bridge's live video does (Settings > Cameras)";
             var row = Wrap(Ui.Ghost("All cameras", () => { camera = null; BuildPage(); }), full, snap, mute); row.Margin = new Thickness(0, 12, 0, 0); sp.Children.Add(row);
             sp.Children.Add(Ui.Muted("Snapshots go to Pictures\\Hallow Home. Sound starts muted every time. " + (c.BridgeWebRtc == null && c.BridgeHls == null ? "With your camera bridge's address (Setup, step 2) you get its live video - smoother, and with sound." : "Stream: " + SourceSummary() + "."), 12, 0));
+            sp.Children.Add(Section("Timeline"));
+            sp.Children.Add(TimelineBlock(cam));
             return Scroll(sp);
+        }
+
+        // ---- 1.4: what happened on this camera - its motion / person / doorbell sensors and its offline times, from the hub's history
+        int timelineShown = 50; string timelineFor;
+        FrameworkElement TimelineBlock(Entity cam)
+        {
+            if (timelineFor != cam.Id + c.S.TimelineRange) { timelineFor = cam.Id + c.S.TimelineRange; timelineShown = 50; }
+            var sp = new StackPanel(); var now = c.Now();
+            var sensors = c.CameraSensors(cam);
+            var e = c.CameraTimeline(cam, false, c.Game == null && !Paused);   // the first time: asks the hub; then the kept one (refreshed while open; never during a game)
+            var bar = new DockPanel { LastChildFill = false, Margin = new Thickness(0, 0, 0, 6) };
+            var chips = new StackPanel { Orientation = Orientation.Horizontal };
+            foreach (var r in Timeline.Ranges) { var id = r[0]; chips.Children.Add(Chip(r[1], c.S.TimelineRange == id, () => { c.SetTimelineRange(id); BuildPage(); })); }
+            DockPanel.SetDock(chips, Dock.Left); bar.Children.Add(chips);
+            var refresh = Ui.Ghost("Refresh", () =>
+            {
+                var x = c.CameraTimeline(cam, true);
+                if (!x.Loading && !Snap.On) Say(c.Connected ? "Just updated - Hallow Home asks your hub at most every 15 seconds." : "Not connected to your smart-home hub.");
+                BuildPage();
+            });
+            refresh.VerticalAlignment = VerticalAlignment.Center; DockPanel.SetDock(refresh, Dock.Right); bar.Children.Add(refresh);
+            var st = Ui.Muted(e.Loading ? "Asking your hub…" : e.Fetched != null ? "Updated " + e.Fetched.Value.ToString("HH:mm") + " · " + Timeline.Count(e.Events) : "", 12);
+            st.VerticalAlignment = VerticalAlignment.Center; st.Margin = new Thickness(12, 0, 4, 0); DockPanel.SetDock(st, Dock.Right); bar.Children.Add(st);
+            sp.Children.Add(bar);
+            // which sensors, and "Change..."
+            var from = new DockPanel { Margin = new Thickness(0, 0, 0, 8) };
+            var change = Ui.Ghost("Change…", null); change.VerticalAlignment = VerticalAlignment.Top; change.Click += (s, ev) => SensorMenu(change, cam, sensors);
+            DockPanel.SetDock(change, Dock.Right); from.Children.Add(change);
+            from.Children.Add(Ui.Muted("From " + Timeline.SensorSummary(sensors) + ".", 12));
+            sp.Children.Add(from);
+            if (e.Error != null) sp.Children.Add(Ui.Note(e.Error + (e.Events.Count > 0 ? " Showing what was read before." : ""), "Red", "RedBg"));
+            var card = new StackPanel();
+            if (e.Fetched == null && e.Loading) card.Children.Add(Ui.Muted("Asking your hub what happened…", 12.5));
+            else if (e.Fetched == null && !c.Connected) card.Children.Add(Ui.Muted("The timeline needs your smart-home hub to be connected.", 12.5));
+            else if (e.Events.Count == 0) card.Children.Add(Ui.Muted(sensors.Count == 1 ? "Nothing to show: no motion, person or doorbell sensor goes with this camera, and it wasn't offline. Add one with \"Change…\"." : "Nothing happened " + (c.S.TimelineRange == "today" ? "today" : c.S.TimelineRange == "24h" ? "in the last 24 hours" : "in the last 7 days") + ".", 12.5));
+            string day = null;
+            foreach (var ev in e.Events.Take(timelineShown))
+            {
+                var dl = Timeline.DayLabel(ev.Start, now);
+                if (dl != day) { day = dl; var h = Ui.Caps(dl, 10.5); h.Margin = new Thickness(0, card.Children.Count == 0 ? 0 : 12, 0, 4); card.Children.Add(h); }
+                card.Children.Add(EventRow(ev));
+            }
+            if (e.Events.Count > timelineShown)
+            {
+                var more = Ui.Btn("Show " + Math.Min(50, e.Events.Count - timelineShown) + " more", () => { timelineShown += 50; BuildPage(); });
+                more.HorizontalAlignment = HorizontalAlignment.Left; more.Margin = new Thickness(0, 10, 0, 0); card.Children.Add(more);
+            }
+            var cb = Ui.Card(card); cb.Margin = new Thickness(0, 0, 0, 8); sp.Children.Add(cb);
+            var img = sensors.FirstOrDefault(x => x.Kind == "image");
+            sp.Children.Add(Ui.Muted(img != null
+                ? "Pictures: your hub keeps only the latest event's picture (" + img.Entity.Label + "), shown on the event it belongs to. Older events have no picture - your hub doesn't keep one, and a camera's picture can only be fetched for now, not for a past moment."
+                : "No pictures: your hub doesn't keep a picture for each event, and a camera's picture can only be fetched for now - not for a past moment - so the timeline shows times only. Hallow Home never makes one up.", 11.5, 4));
+            sp.Children.Add(Ui.Muted("Read from your hub's history when this page opens, then every " + (c.S.TimelineRange == "7d" ? "5 minutes" : "minute") + " while it's open (and soon after a sensor changes).", 11.5, 0));
+            return sp;
+        }
+        FrameworkElement EventRow(CamEvent ev)
+        {
+            var d = new DockPanel { Margin = new Thickness(0, 3, 0, 3) };
+            var time = new TextBlock { Text = ev.Start.ToString("HH:mm:ss"), FontFamily = Ui.Mono, FontSize = 12.5, Width = 78, VerticalAlignment = VerticalAlignment.Center, Foreground = Ui.R("TextSoft") };
+            d.Children.Add(time);
+            var color = ev.Kind == "offline" ? "Red" : ev.Kind == "ring" ? "Amber" : ev.Kind == "person" ? "Lilac" : "Blue";
+            var ic = Icons.Make(ev.Icon, 13, Ui.R(color)); ic.Width = 26; ic.VerticalAlignment = VerticalAlignment.Center; d.Children.Add(ic);
+            if (ev.Thumb != null)
+            {
+                var b = c.Thumb(ev.Thumb, () => BuildPage());
+                BitmapSource bmp = null; if (b != null) try { bmp = Mjpeg.Decode(b); } catch { }
+                if (bmp != null)
+                {
+                    var pic = new Border { Width = 96, Height = 54, CornerRadius = new CornerRadius(6), Margin = new Thickness(10, 0, 0, 0), Background = new ImageBrush(bmp) { Stretch = Stretch.UniformToFill }, ToolTip = "The picture your hub kept for this event" };
+                    DockPanel.SetDock(pic, Dock.Right); d.Children.Add(pic);
+                }
+            }
+            var len = new TextBlock { Text = ev.HowLong, FontSize = 12, Foreground = Ui.R(ev.Ongoing ? (ev.Kind == "offline" ? "Red" : "Amber") : "Muted"), VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(10, 0, 0, 0) };
+            DockPanel.SetDock(len, Dock.Right); d.Children.Add(len);
+            var t = new TextBlock { VerticalAlignment = VerticalAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis };
+            t.Inlines.Add(new System.Windows.Documents.Run(ev.What) { FontSize = 13, FontWeight = FontWeights.SemiBold });
+            t.Inlines.Add(new System.Windows.Documents.Run("   " + ev.Sensor + (ev.Ongoing ? " · still going" : ev.StartedBefore ? " · began earlier" : "")) { FontSize = 11.5, Foreground = Ui.R("Muted") });
+            d.Children.Add(t);
+            return d;
+        }
+        void SensorMenu(Button anchor, Entity cam, List<CamSensor> now)
+        {
+            var m = new ContextMenu { PlacementTarget = anchor, Placement = PlacementMode.Bottom };
+            var auto = new MenuItem { Header = "Automatic (the sensors named like this camera)" }; auto.Click += (s, e) => c.SetCameraLink(cam.Id, null, null); m.Items.Add(auto);
+            m.Items.Add(new Separator());
+            foreach (var x in Timeline.Candidates(cam, c.Entities.Values).Take(30))
+            {
+                var id = x.Id; bool on = now.Any(y => y.Id == id);
+                var mi = new MenuItem { Header = x.Label + "   (" + x.Id + ")", IsCheckable = true, IsChecked = on };
+                mi.Click += (s, e) => c.SetCameraLink(cam.Id, id, !on); m.Items.Add(mi);
+            }
+            if (m.Items.Count == 2) m.Items.Add(new MenuItem { Header = "No motion, person or doorbell sensors in your hub", IsEnabled = false });
+            m.IsOpen = true;
         }
         public FullView OpenFull(Entity cam, bool show = true)
         {
@@ -684,8 +780,16 @@ namespace HallowHome
                 var sw = Ui.Switch(r[1] + " - " + r[2], c.S.RuleOn(id) && (id != "motion-away" || c.S.MotionAlerts), on => { if (on) c.S.RulesOff.Remove(id); else if (!c.S.RulesOff.Contains(id)) c.S.RulesOff.Add(id); if (id == "motion-away") c.S.MotionAlerts = on; c.S.Save(); c.Recompute(); });
                 sp.Children.Add(sw);
             }
-            sp.Children.Add(Ui.Muted("Thresholds: food and water low under " + c.S.FoodLowPct + " / " + c.S.WaterLowPct + "%, pump stopped for " + c.S.PumpOffMinutes + " min, filter / cleaning with " + c.S.FilterDueDays + " days left, a camera offline for " + c.S.CameraOfflineMinutes + " min, a missed meal checked " + c.S.JamGraceMinutes + " min after its time, intake under " + c.S.IntakeLowPct + "% of usual (after 15:00, once 3 days are known). \"Away\" = everyone's person entity in your hub is away, or \"I'm away\" below. Hallow Places can tell Hallow Home later.", 11.5, 4));
+            sp.Children.Add(Ui.Muted("Thresholds: food and water low under " + c.S.FoodLowPct + " / " + c.S.WaterLowPct + "%, pump stopped for " + c.S.PumpOffMinutes + " min, filter / cleaning with " + c.S.FilterDueDays + " days left, a camera offline for " + c.S.CameraOfflineMinutes + " min, a missed meal checked " + c.S.JamGraceMinutes + " min after its time, intake under " + c.S.IntakeLowPct + "% of usual (after 15:00, once 3 days are known).", 11.5, 4));
+            // 1.4: away - who decides it now, and the way back to automatic when another Hallow app said it
+            sp.Children.Add(Section("Away"));
+            var aw = new DockPanel { Margin = new Thickness(0, 0, 0, 6) };
+            if (c.AwaySource == "pipe") { var back = Ui.Btn("Back to automatic", () => { c.SetAwayFrom("auto", null); Say("Away is automatic again."); BuildPage(); }); back.VerticalAlignment = VerticalAlignment.Top; back.Margin = new Thickness(12, 0, 0, 0); DockPanel.SetDock(back, Dock.Right); aw.Children.Add(back); }
+            var pill = Ui.Pill(c.Away ? "Away" : "Home", c.Away ? "Lilac" : "Green", c.Away ? "LilacBg" : "GreenBg"); pill.VerticalAlignment = VerticalAlignment.Top; pill.Margin = new Thickness(0, 0, 10, 0); aw.Children.Add(pill);
+            aw.Children.Add(Ui.T(c.AwayText, 12.5, false, Ui.R("TextSoft")));
+            sp.Children.Add(aw);
             sp.Children.Add(Ui.Switch("I'm away (for motion alerts and \"everyone's away\" automations)", c.S.Away, on => c.SetAway(on)));
+            sp.Children.Add(Ui.Muted("\"Away\" is, in this order: what another Hallow app said (Hallow Places through Hub or Remote, say), until it hands back to automatic; \"I'm away\" here; else everyone's person entity in your hub being away. Using the switch also ends what another app said.", 11.5, 0));
             return Scroll(sp);
         }
         FrameworkElement SecretRow(string label, string name, bool on, Action<bool> toggled, string hint)

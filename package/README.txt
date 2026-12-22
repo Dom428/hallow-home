@@ -3,6 +3,16 @@ HALLOW HOME - your smart-home and pet devices through Home Assistant
 One private app for a Petlibro feeder and fountain, Wyze cameras and an honest Wyze Lock Bolt card,
 with smarter alerts. Home Assistant runs on your NAS and is NOT included - see NAS-SETUP.md.
 
+WHAT'S NEW IN 1.4
+- Camera timeline: open a camera to see what happened today, in the last 24 hours or the last 7 days -
+  motion, a person seen, the doorbell, the camera going offline - with the time and how long, newest
+  first. It comes from your Home Assistant's history and refreshes while the page is open.
+  Home Assistant doesn't keep a picture for each event (and can't give a past picture), so events have
+  no picture - except the one "last event" picture some integrations keep, shown on its own event.
+- "Away" can come from other Hallow apps (Hallow Places through Hub or Remote, Hub, Remote). Their word
+  counts until they hand back to automatic, or you use "I'm away" yourself. The Alerts page says who
+  decided it. Nothing changes until an app uses it.
+
 WHAT'S NEW IN 1.3.2
 - Update prompts show the full version number (e.g. v1.4.1).
 

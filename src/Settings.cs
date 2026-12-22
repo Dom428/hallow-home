@@ -14,6 +14,9 @@ namespace HallowHome
     // "this entity is the feeder's food level": a role (Roles.All) pinned to an entity id; Entity = "" means "none, don't guess"
     [DataContract] public class RoleOverride { [DataMember] public string Role; [DataMember] public string Entity; }
 
+    // 1.4: a sensor on a camera's timeline, picked by hand: On = add it (even if its name doesn't match), false = leave it off
+    [DataContract] public class CameraLink { [DataMember] public string Camera; [DataMember] public string Entity; [DataMember] public bool On; }
+
     // a simple "when X then Y" rule, evaluated only while Hallow Home runs (Automations.cs)
     [DataContract] public class AutoRule
     {
@@ -70,13 +73,18 @@ namespace HallowHome
         [DataMember] public int FoodLowPct = 20, WaterLowPct = 20, IntakeLowPct = 50, PumpOffMinutes = 30, CameraOfflineMinutes = 5, JamGraceMinutes = 10, FilterDueDays = 2;
         [DataMember] public bool Away;                         // "I'm away" (manual; person.* entities in HA count too)
         [DataMember] public bool MotionAlerts;                 // motion while away (off by default)
+        // 1.4: "away" told by another Hallow app over the pipe (away on|off|auto [from <app>]): null = automatic (HA's person
+        // entities or "I'm away", as before), "on" / "off" = what that app said, until it says "auto" or you flip "I'm away"
+        [DataMember] public string AwayOverride, AwayBy, AwaySince;
+        [DataMember] public List<CameraLink> CameraLinks;      // 1.4: sensors added to / taken off a camera's timeline
+        [DataMember] public string TimelineRange = "today";    // 1.4: today / 24h / 7d
         [DataMember] public string SnoozeUntil;
         [DataMember] public List<AutoRule> Automations;
         [DataMember] public string LastUpdateCheck;
         [DataMember] public string LastCrashShown;
         [DataMember] public bool TrayHintShown;
 
-        [OnDeserializing] void Defaults(StreamingContext c) { UseHallowIcon = true; UseHallowAccent = true; Look = "follow"; GramsPerPortion = 10; MaxPortions = 6; UseHub = true; QuietOn = true; QuietStart = "22:00"; QuietEnd = "07:00"; FoodLowPct = 20; WaterLowPct = 20; IntakeLowPct = 50; PumpOffMinutes = 30; CameraOfflineMinutes = 5; JamGraceMinutes = 10; FilterDueDays = 2; StreamMode = "auto"; GridSize = 2; NasFolder = "/volume1/docker/wyze-bridge"; FilterEveryDays = 30; CleanEveryDays = 14; }
+        [OnDeserializing] void Defaults(StreamingContext c) { UseHallowIcon = true; UseHallowAccent = true; Look = "follow"; GramsPerPortion = 10; MaxPortions = 6; UseHub = true; QuietOn = true; QuietStart = "22:00"; QuietEnd = "07:00"; FoodLowPct = 20; WaterLowPct = 20; IntakeLowPct = 50; PumpOffMinutes = 30; CameraOfflineMinutes = 5; JamGraceMinutes = 10; FilterDueDays = 2; StreamMode = "auto"; GridSize = 2; NasFolder = "/volume1/docker/wyze-bridge"; FilterEveryDays = 30; CleanEveryDays = 14; TimelineRange = "today"; }
 
         public static HomeSettings Load()
         {
@@ -135,6 +143,17 @@ namespace HallowHome
             NasFolder = NasFolder.Trim().TrimEnd('/');
             FilterEveryDays = Clamp(FilterEveryDays, 1, 180, 30); CleanEveryDays = Clamp(CleanEveryDays, 1, 90, 14);
             FilterChangedOn = Day(FilterChangedOn); CleanedOn = Day(CleanedOn);
+            if (AwayOverride != "on" && AwayOverride != "off") { AwayOverride = null; AwayBy = null; AwaySince = null; }
+            AwayBy = AwayName(AwayBy);
+            if (CameraLinks == null) CameraLinks = new List<CameraLink>();
+            CameraLinks.RemoveAll(l => l == null || !Ha.ValidEntityId(l.Camera) || !Ha.ValidEntityId(l.Entity));
+            TimelineRange = Timeline.RangeId(TimelineRange);
+        }
+        // who said "away" over the pipe: a short plain name ("Places", "Hallow Remote"), or null
+        public static string AwayName(string s)
+        {
+            if (string.IsNullOrWhiteSpace(s)) return null; s = Regex.Replace(s.Trim(), "\\s+", " ");
+            return s.Length <= 32 && Regex.IsMatch(s, "^[A-Za-z0-9][A-Za-z0-9 ._\\-]*$") ? s : null;
         }
         // a bridge player's base address (http://nas:8889) or null
         public static string BaseUrl(string s)

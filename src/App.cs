@@ -19,14 +19,14 @@ using WF = System.Windows.Forms;
 [assembly: AssemblyTitle("Hallow Home")]
 [assembly: AssemblyProduct("Hallow Home")]
 [assembly: AssemblyDescription("Your smart-home and pet devices, the Hallow way")]
-[assembly: AssemblyVersion("1.3.2.0")]
-[assembly: AssemblyFileVersion("1.3.2.0")]
+[assembly: AssemblyVersion("1.4.0.0")]
+[assembly: AssemblyFileVersion("1.4.0.0")]
 
 namespace HallowHome
 {
     public static class Program
     {
-        public const string Version = "1.3.2";
+        public const string Version = "1.4";
         [DllImport("user32.dll")] static extern bool SetProcessDpiAwarenessContext(IntPtr v);
 
         [STAThread]
@@ -84,6 +84,13 @@ namespace HallowHome
                 // 1.3: the narrowest the window goes (MinWidth): the tabs must still fit
                 foreach (var p in new[] { "dashboard", "pets", "settings" }) { w.Show(p); Snap.Save(w, Path.Combine(dir, p + "-narrow" + sfx + ".png"), w.MinWidth, 800); }
                 w.ShowCamera("camera.front_door"); Snap.Save(w, Path.Combine(dir, "camera-single" + sfx + ".png"), 1200, 800);
+                // 1.4: the camera timeline (today, 7 days, the narrowest window, an offline camera) and "away" told by another app
+                Snap.Save(w, Path.Combine(dir, "camera-timeline" + sfx + ".png"), 1200, 1500);
+                c.S.TimelineRange = "7d"; w.ShowCamera("camera.front_door"); Snap.Save(w, Path.Combine(dir, "camera-timeline-7d" + sfx + ".png"), 1200, 2300);
+                c.S.TimelineRange = "today"; w.ShowCamera("camera.front_door"); Snap.Save(w, Path.Combine(dir, "camera-timeline-narrow" + sfx + ".png"), w.MinWidth, 1500);
+                c.S.TimelineRange = "24h"; w.ShowCamera("camera.garage"); Snap.Save(w, Path.Combine(dir, "camera-timeline-garage" + sfx + ".png"), 1200, 1100); c.S.TimelineRange = "today";
+                c.SetAwayFrom("on", "Places"); w.Show("alerts"); Snap.Save(w, Path.Combine(dir, "alerts-away" + sfx + ".png"), 1200, 2100);
+                Snap.Save(w, Path.Combine(dir, "alerts-away-narrow" + sfx + ".png"), w.MinWidth, 2100); c.SetAwayFrom("auto", null);
                 // trouble: a jam, low water, the pump stopped, low intake
                 var c2 = new Controller(true, true); c2.SnapSetup(true);
                 var w2 = new MainWindow(c2); w2.Show("dashboard"); Snap.Save(w2, Path.Combine(dir, "dashboard-trouble" + sfx + ".png"), 1200, 800);
@@ -255,7 +262,79 @@ namespace HallowHome
             }
             done("Snapshots need your smart-home hub (or a camera bridge player) to be connected.");
         }
-        public bool Away { get { return S.Away || Map.EveryoneAway == true; } }
+        // 1.4: another Hallow app's "away on|off" wins until it says "auto"; then "I'm away", then HA's person entities (as before)
+        public bool Away { get { string src; return AwayRule.Decide(S.AwayOverride, S.Away, Map.EveryoneAway, out src); } }
+        public string AwaySource { get { string src; AwayRule.Decide(S.AwayOverride, S.Away, Map.EveryoneAway, out src); return src; } }
+        public DateTime? AwaySinceTime { get { DateTime d; return S.AwaySince != null && DateTime.TryParse(S.AwaySince, CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind, out d) ? d : (DateTime?)null; } }
+        public string AwayText { get { return AwayRule.Describe(Away, AwaySource, S.AwayBy, AwaySinceTime, Now()); } }
+        // the pipe's "away on|off|auto [from <app>]"
+        public string SetAwayFrom(string mode, string by)
+        {
+            if (mode != "on" && mode != "off" && mode != "auto") return "use: away on|off|auto [from <app>]";
+            if (by != null && HomeSettings.AwayName(by) == null) return "the name after \"from\" should be a short plain name, like Places";
+            if (mode == "auto") { S.AwayOverride = null; S.AwayBy = null; S.AwaySince = null; }
+            else { S.AwayOverride = mode; S.AwayBy = HomeSettings.AwayName(by); S.AwaySince = Now().ToString("o"); }
+            S.Save(); Log("away " + mode + (by != null ? " from " + S.AwayBy : "") + " (over the pipe)"); Recompute();
+            return null;
+        }
+
+        // ---------------- 1.4: the camera timeline (Home Assistant's history API), fetched on opening, kept, refreshed while open
+        public readonly TimelineStore Timelines = new TimelineStore();
+        public string OpenTimeline;   // the camera whose timeline is on screen (MainWindow sets it), or null
+        readonly HashSet<string> timelineDirty = new HashSet<string>();
+        readonly Dictionary<string, byte[]> thumbs = new Dictionary<string, byte[]>();
+        public List<CamSensor> CameraSensors(Entity cam) { return Timeline.SensorsFor(cam, Entities.Values, S); }
+        public TimelineStore.Entry CameraTimeline(Entity cam, bool force, bool fetch = true)
+        {
+            var sensors = CameraSensors(cam); var range = S.TimelineRange; var e = Timelines.Get(cam.Id, range, sensors);
+            var now = Now();
+            if (!fetch || !TimelineStore.Due(e, now, force)) return e;   // fetch = false: only what is kept (during a game)
+            var start = Timeline.RangeStart(range, now); var ids = sensors.Where(x => x.Kind != "image").Select(x => x.Id).ToList();
+            if (SnapMode)
+            {
+                e.Events = Timeline.Build(Timeline.ParseHistory(FakeData.HistoryJson(now, start, now, ids)), sensors, start, now); e.Fetched = e.Asked = now; e.Requests++;
+                return e;
+            }
+            var h = ha; if (h == null || !Connected) { e.Error = "Not connected to your smart-home hub."; return e; }
+            e.Loading = true; e.Asked = now; e.Requests++;
+            ThreadPool.QueueUserWorkItem(_ =>
+            {
+                List<CamEvent> evs = null; string err = null;
+                try { evs = Timeline.Build(Timeline.ParseHistory(h.History(start, now, ids)), sensors, start, now); }
+                catch (Exception x) { err = x is HaException ? x.Message : "Your hub's history couldn't be read. Details: " + Family.OneLine(x.Message); }
+                ui.BeginInvoke(new Action(() =>
+                {
+                    e.Loading = false; e.Fetched = Now();   // a failure waits for the next refresh too - no hammering
+                    if (err == null) { e.Events = evs; e.Error = null; } else { e.Error = err; Log("timeline: " + err); }
+                    Fire();
+                }));
+            });
+            return e;
+        }
+        // the one picture the hub keeps for an event (an image entity), fetched once per picture
+        public byte[] Thumb(string imageId, Action done)
+        {
+            Entity img; if (!Entities.TryGetValue(imageId, out img)) return null;
+            var key = imageId + "|" + img.State; byte[] b;
+            lock (thumbs) if (thumbs.TryGetValue(key, out b)) return b;
+            if (SnapMode) { b = FakeFrames.Jpeg(img.Label, 5); lock (thumbs) thumbs[key] = b; return b; }
+            var h = ha; if (h == null || !Connected) return null;
+            lock (thumbs) thumbs[key] = null;   // asked (once)
+            ThreadPool.QueueUserWorkItem(_ =>
+            {
+                byte[] got = null; try { got = h.Image(imageId); } catch { }
+                lock (thumbs) { if (thumbs.Count > 40) thumbs.Clear(); thumbs[key] = got; }
+                if (got != null && done != null) ui.BeginInvoke(done);
+            });
+            return null;
+        }
+        public void SetCameraLink(string camera, string entity, bool? on)
+        {
+            S.CameraLinks.RemoveAll(l => l.Camera == camera && (entity == null || l.Entity == entity));
+            if (entity != null && on != null) S.CameraLinks.Add(new CameraLink { Camera = camera, Entity = entity, On = on.Value });
+            S.Save(); Fire();
+        }
+        public void SetTimelineRange(string range) { S.TimelineRange = Timeline.RangeId(range); S.Save(); }
         public DateTime? SnoozeUntil { get { DateTime d; return DateTime.TryParse(S.SnoozeUntil, System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.RoundtripKind, out d) && d > Now() ? d : (DateTime?)null; } }
 
         // ---------------- Home Assistant: connect, initial states, live updates
@@ -302,6 +381,7 @@ namespace HallowHome
         {
             if (e == null) Entities.Remove(id); else Entities[id] = e;
             LastSync = Now(); recomputeSoon = true;
+            if (OpenTimeline != null) timelineDirty.Add(id);   // 1.4: a sensor on the open timeline changed - fetch again (at most every 15 s)
         }
         // a full refresh (every 10 minutes, or every minute while live updates are down)
         void Refresh()
@@ -463,6 +543,18 @@ namespace HallowHome
             if (ticks % 5 == 0 && !gameChecking && HomeSettings.TestDir == null) CheckGame();
             if (ticks % 5 == 0 && !HomeSettings.Headless) { bool light = Mode.Resolve(S.Look, Accent.ReadMode(), Mode.Sys); if (lastLight != null && lastLight != light) ApplyAccent(); lastLight = light; }
             if (ticks % 60 == 0) WriteStatus();
+            // 1.4: the open camera timeline refreshes by itself (TimelineStore.Due keeps it to the refresh and the 15 s gap)
+            if (OpenTimeline != null && Connected && Game == null && ticks % 3 == 0)
+            {
+                Entity cam;
+                if (Entities.TryGetValue(OpenTimeline, out cam))
+                {
+                    bool force = timelineDirty.Count > 0 && CameraSensors(cam).Any(x => timelineDirty.Contains(x.Id));
+                    var e = CameraTimeline(cam, force);
+                    if (force && e.Loading) timelineDirty.Clear();   // the change is being fetched now; else it waits out the 15 s gap
+                }
+            }
+            if (OpenTimeline == null) timelineDirty.Clear();
         }
         void CheckGame()
         {
@@ -527,7 +619,8 @@ namespace HallowHome
             S.HaUrl = u; S.Save(); Log("connection settings changed"); Connect(); return null;
         }
         public void SetOverride(string role, string entity) { S.SetOverride(role, entity); S.Save(); Log("mapping: " + role + " = " + (entity == null ? "automatic" : entity == "" ? "none" : entity)); Recompute(); }
-        public void SetAway(bool on) { S.Away = on; S.Save(); Log(on ? "away" : "home"); Recompute(); }
+        // "I'm away" in the app (or the tray menu): your own click also ends what another app said over the pipe (1.4)
+        public void SetAway(bool on) { S.Away = on; S.AwayOverride = null; S.AwayBy = null; S.AwaySince = null; S.Save(); Log(on ? "away" : "home"); Recompute(); }
         public void Snooze(bool on) { S.SnoozeUntil = on ? Now().AddHours(1).ToString("o") : null; S.Save(); Recompute(); }
 
         // ---------------- tray, Hub hosting, notifications, accent, updates, crash notice
@@ -654,7 +747,12 @@ namespace HallowHome
                 { "intakeAvg7", Fountain.IntakeAvg == null ? null : (object)Math.Round(Fountain.IntakeAvg.Value, 2) }, { "unit", Fountain.Unit } };
             d["lock"] = Lock.Short;
             d["alerts"] = Active.Count; d["alertFlags"] = Active.Select(a => a.Rule).Distinct().ToArray();
-            d["away"] = Away; d["quiet"] = S.QuietOn && Quiet.IsQuiet(Now(), S.QuietStart, S.QuietEnd); d["snoozed"] = SnoozeUntil != null; d["game"] = Game;
+            d["away"] = Away;
+            // 1.4: what decided it - "pipe" (another Hallow app's away on|off, awayBy names it), "switch" ("I'm away"), "people" (HA's
+            // person entities), "none"; awayMode is what the pipe last said ("auto" = nothing / back to automatic)
+            d["awaySource"] = AwaySource; d["awayMode"] = S.AwayOverride ?? "auto"; d["awayBy"] = S.AwayOverride != null ? S.AwayBy : null;
+            d["awaySince"] = S.AwayOverride != null && AwaySinceTime != null ? Family.Time(AwaySinceTime.Value) : null;
+            d["quiet"] = S.QuietOn && Quiet.IsQuiet(Now(), S.QuietStart, S.QuietEnd); d["snoozed"] = SnoozeUntil != null; d["game"] = Game;
             d["lastCrash"] = Crash.LastTime() == null ? null : Family.Time(Crash.LastTime().Value);
             if (HomeSettings.TestDir != null) { lock (log) d["log"] = log.ToArray(); d["notifications"] = Notifications; d["held"] = NotificationsHeld; }
             return d;
@@ -677,7 +775,16 @@ namespace HallowHome
                         if (parts.Length < 2 || parts[1] != "confirm") return "error not fed: add \"confirm\" (feed " + n + " confirm) to dispense " + n + " portion" + (n == 1 ? "" : "s") + " (about " + Read.Num(n * S.GramsPerPortion) + " g)";
                         var e = Feed(n, true, null); return e == null ? "ok feeding " + n : "error " + e;
                     });
-                case "away": return OnUi(() => { if (arg != "on" && arg != "off") return "error use: away on|off"; SetAway(arg == "on"); return "ok " + (Away ? "away" : "home"); });
+                // 1.4: "away on|off|auto [from <app>]" - Hallow Places (through Hub or Remote), Hub or Remote can say who's home;
+                // "auto" hands it back to Home Assistant's person entities / "I'm away". The reply is what it is now.
+                case "away":
+                    return OnUi(() =>
+                    {
+                        var m = System.Text.RegularExpressions.Regex.Match(arg, "^(on|off|auto)(?:\\s+from\\s+(.+))?$");
+                        if (!m.Success) return "error use: away on|off|auto [from <app>]";
+                        var e = SetAwayFrom(m.Groups[1].Value, m.Groups[2].Success ? m.Groups[2].Value.Trim() : null);
+                        return e != null ? "error " + e : "ok " + (Away ? "away" : "home");
+                    });
                 case "open": return OnUi(() => { var p = arg.Length > 0 ? MainWindow.PageId(arg) : null; if (arg.Length > 0 && p == null) return "error no page called " + arg; ShowMain(p); return "ok"; });
                 case "menu": return OnUi(() => "ok " + Family.Json(new Dictionary<string, object> { { "app", "Home" }, { "items", MenuItems() } }));
                 case "invoke": return OnUi(() => Invoke(arg));

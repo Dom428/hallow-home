@@ -1,6 +1,7 @@
 ﻿// Hallow Home - talking to Home Assistant through its documented APIs only:
 //   REST       GET /api/ (is it there, is the token good), GET /api/states, POST /api/services/<domain>/<service>,
-//              GET /api/camera_proxy/<camera> (a still), GET /api/camera_proxy_stream/<camera> (MJPEG)
+//              GET /api/camera_proxy/<camera> (a still), GET /api/camera_proxy_stream/<camera> (MJPEG),
+//              1.4: GET /api/history/period/<start> (the camera timeline), GET /api/image_proxy/<image> (an event picture HA keeps)
 //   WebSocket  /api/websocket: auth with the long-lived token, then subscribe_events state_changed
 // Every request carries "Authorization: Bearer <token>"; the token is never put in a URL, a log line or an error message.
 using System;
@@ -181,6 +182,22 @@ namespace HallowHome
             catch (Exception e) { throw Explain(e); }
             try { h.Get("/api/"); return "Something answered at " + u + " - it looks like Home Assistant."; }
             catch (HaException e) { if (e.Status == 401 || e.Status == 403) return "Home Assistant's API answered at " + u + " (it wants a token - that's step 2)."; throw new HaException("Something answered at " + u + ", but it doesn't look like Home Assistant (" + e.Message + ")", e.Status); }
+        }
+        // 1.4: the camera timeline's one request - the history of a few entities between two times, only the states and when they
+        // changed (minimal_response, no_attributes). GET /api/history/period/<start>?filter_entity_id=a,b&end_time=<end>...
+        public static string HistoryPath(DateTime startUtc, DateTime endUtc, IEnumerable<string> ids)
+        {
+            var l = (ids ?? new string[0]).Where(ValidEntityId).Distinct().ToList();
+            if (l.Count == 0) throw new HaException("No entities to ask about.", 0);
+            Func<DateTime, string> iso = t => Uri.EscapeDataString(t.ToUniversalTime().ToString("yyyy-MM-dd'T'HH:mm:ss'+00:00'", CultureInfo.InvariantCulture));
+            return "/api/history/period/" + iso(startUtc) + "?filter_entity_id=" + string.Join(",", l) + "&end_time=" + iso(endUtc) + "&minimal_response&no_attributes";
+        }
+        public string History(DateTime startUtc, DateTime endUtc, IEnumerable<string> ids) { return Get(HistoryPath(startUtc, endUtc, ids)); }
+        // 1.4: an image entity's picture (GET /api/image_proxy/<image>) - the one event picture some integrations keep
+        public byte[] Image(string imageEntity)
+        {
+            if (!ValidEntityId(imageEntity) || !imageEntity.StartsWith("image.")) throw new HaException("Bad image entity.", 0);
+            return GetBytes("/api/image_proxy/" + imageEntity);
         }
         // the MJPEG stream (Cameras.Mjpeg reads it); the caller disposes the response
         public WebResponse OpenStream(string camera)

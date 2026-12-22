@@ -7,7 +7,7 @@
 //   filter         the filter (or cleaning) is due
 //   intake-low     today's water intake is well under the 7-day average for this time of day (a health hint, not medical advice)
 //   camera-offline a camera has been unavailable for a few minutes
-//   motion-away    motion on a camera while you're away (off by default; Hallow Places can tell "away" later)
+//   motion-away    motion on a camera while you're away (off by default; since 1.4 another Hallow app can say "away" over the pipe)
 // De-duplicated (one message when it starts, not every check; it can come back only after it has been fixed for 10 minutes),
 // quiet hours (held, then sent when they end if still true), and quiet during games (the PC stays quiet; the phone still gets it
 // unless "hold everything during games" is on). Reminders ("every 12 hours until fixed") are automations (Automations.cs).
@@ -38,6 +38,31 @@ namespace HallowHome
             var a = T(start); var b = T(end); var t = now.TimeOfDay;
             if (a == b) return false;
             return a < b ? t >= a && t < b : t >= a || t < b;
+        }
+    }
+
+    // 1.4: who decides "away". Another Hallow app's word over the pipe (away on|off) wins until it says "auto"; then, as before,
+    // "I'm away" in the app, else Home Assistant's person entities (all of them not home), else home.
+    public static class AwayRule
+    {
+        // source: "pipe" (another app said so), "switch" ("I'm away"), "people" (HA's person entities), "none" (nothing says away)
+        public static bool Decide(string over, bool imAway, bool? everyoneAway, out string source)
+        {
+            if (over == "on" || over == "off") { source = "pipe"; return over == "on"; }
+            if (imAway) { source = "switch"; return true; }
+            if (everyoneAway != null) { source = "people"; return everyoneAway.Value; }
+            source = "none"; return false;
+        }
+        public static string Describe(bool away, string source, string by, DateTime? since, DateTime now)
+        {
+            var who = by ?? "another Hallow app";
+            switch (source)
+            {
+                case "pipe": return (away ? "Away" : "Home") + " - " + who + " said so" + (since != null ? " at " + Fmt.Clock(since, now) : "") + ". It stays that way until " + who + " says \"auto\", or you use the switch below.";
+                case "switch": return "Away - you switched \"I'm away\" on.";
+                case "people": return away ? "Away - everyone's person entity in your hub is away." : "Home - someone's person entity in your hub is home.";
+            }
+            return "Home - no person entities in your hub, and \"I'm away\" is off.";
         }
     }
 

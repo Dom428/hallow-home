@@ -4,6 +4,7 @@
 using System;
 using System.Collections.Generic;
 using System.Globalization;
+using System.Linq;
 
 namespace HallowHome
 {
@@ -53,6 +54,11 @@ namespace HallowHome
                 E("camera.garage", "unavailable", "Garage", now.AddMinutes(-12), "restored", true),
                 E("binary_sensor.front_door_motion", "off", "Front Door Motion", now.AddMinutes(-35), "device_class", "motion"),
                 E("binary_sensor.living_room_motion", "off", "Living Room Motion", now.AddMinutes(-50), "device_class", "motion"),
+                // 1.4: what the camera timeline reads - a person sensor, a doorbell (an event entity: its state is the last press's
+                // time) and the one "last event" picture some integrations keep (an image entity: its state is the picture's time)
+                E("binary_sensor.front_door_person", "off", "Front Door Person", now.AddMinutes(-40)),
+                E("event.front_door_doorbell", Iso(LastOf(now, "event.front_door_doorbell") ?? now.AddDays(-2)), "Front Door Doorbell", LastOf(now, "event.front_door_doorbell") ?? now.AddDays(-2), "device_class", "doorbell", "event_types", new object[] { "ring" }),
+                E("image.front_door_last_event", Iso(LastOf(now, "binary_sensor.front_door_motion") ?? now.AddHours(-1)), "Front Door Last event", LastOf(now, "binary_sensor.front_door_motion") ?? now.AddHours(-1)),
                 E("lock.front_door_lock_bolt", "unavailable", "Front Door Lock Bolt", now.AddDays(-30), "restored", true),
                 E("person.sam", "home", "Sam", now.AddHours(-5)),
                 E("sun.sun", "below_horizon", "Sun", now.AddHours(-4)),
@@ -73,6 +79,58 @@ namespace HallowHome
             foreach (var d in days) if (Convert.ToInt32(d) == wd) today = true;
             return new Dictionary<string, object> { { "id", id }, { "label", label }, { "time", time }, { "amount_g", portions * 10 }, { "amount_raw", portions }, { "enabled", enabled },
                 { "recurring", days.Length > 0 }, { "repeat_days", days }, { "sound", false }, { "today", today }, { "state", now.TimeOfDay > t ? "dispensed" : "pending" } };
+        }
+        // ---- 1.4: a made-up week of camera events, and Home Assistant's history API answer for it
+        // (entity, start, seconds): seconds 0 = a moment (a doorbell press), -1 = still going now
+        public static List<object[]> CameraEvents(DateTime now)
+        {
+            var l = new List<object[]>();
+            Action<string, DateTime, int> add = (id, t, sec) => { if (t <= now && (sec < 0 || t.AddSeconds(sec) <= now)) l.Add(new object[] { id, t, sec }); };
+            const string fm = "binary_sensor.front_door_motion", fp = "binary_sensor.front_door_person", lm = "binary_sensor.living_room_motion";
+            for (int d = 0; d <= 8; d++)
+            {
+                var day = now.Date.AddDays(-d); int v = d % 3;
+                add(fm, day.AddHours(7).AddMinutes(42 + v), 95);
+                add(fm, day.AddHours(8).AddMinutes(15), 40 + 10 * v); add(fp, day.AddHours(8).AddMinutes(15).AddSeconds(5), 30);
+                add(fm, day.AddHours(12).AddMinutes(31), 190); add(fp, day.AddHours(12).AddMinutes(31).AddSeconds(20), 75);
+                if (d % 2 == 0) add("event.front_door_doorbell", day.AddHours(12).AddMinutes(31).AddSeconds(40), 0);
+                add(fm, day.AddHours(15).AddMinutes(43), 90);
+                add(fm, day.AddHours(17).AddMinutes(58), 120); add(fp, day.AddHours(17).AddMinutes(58).AddSeconds(10), 70);
+                add(fm, day.AddHours(19).AddMinutes(20 + 3 * v), 55);
+                add(lm, day.AddHours(9).AddMinutes(5), 300); add(lm, day.AddHours(15).AddMinutes(25), 180); add(lm, day.AddHours(21).AddMinutes(30), 720);
+                if (d == 1) { add("camera.front_door", day.AddHours(2), 360); add("camera.garage", day.AddHours(3).AddMinutes(10), 1800); }
+            }
+            add("camera.garage", now.AddMinutes(-12), -1);
+            return l.OrderBy(x => (DateTime)x[1]).ToList();
+        }
+        public static DateTime? LastOf(DateTime now, string id) { var e = CameraEvents(now).LastOrDefault(x => (string)x[0] == id); return e == null ? (DateTime?)null : (DateTime)e[1]; }
+        static string Calm(string id) { return id.StartsWith("camera.") ? (id.Contains("feeder") ? "idle" : "streaming") : id.StartsWith("event.") ? "unknown" : "off"; }
+        // GET /api/history/period/<start>?filter_entity_id=...&minimal_response&no_attributes, as Home Assistant answers it: a list
+        // per entity, oldest first; the first entry is the state at <start> (with <start> as its time) and carries the entity_id
+        // extra: (entity, local time, state) changes made since (the stand-in's live changes), merged in
+        public static string HistoryJson(DateTime now, DateTime start, DateTime end, IEnumerable<string> ids, IEnumerable<object[]> extra = null)
+        {
+            var events = CameraEvents(now); var known = new HashSet<string>(); foreach (var s in States(now)) known.Add((string)s["entity_id"]);
+            var outer = new List<object>();
+            foreach (var id in ids)
+            {
+                if (!known.Contains(id) || id.StartsWith("image.")) continue;
+                var ch = new List<KeyValuePair<DateTime, string>>();
+                foreach (var e in events.Where(x => (string)x[0] == id))
+                {
+                    var t = (DateTime)e[1]; int sec = (int)e[2];
+                    if (id.StartsWith("event.")) { ch.Add(new KeyValuePair<DateTime, string>(t, Iso(t))); continue; }
+                    ch.Add(new KeyValuePair<DateTime, string>(t, id.StartsWith("camera.") ? "unavailable" : "on"));
+                    if (sec >= 0) ch.Add(new KeyValuePair<DateTime, string>(t.AddSeconds(sec), Calm(id)));
+                }
+                if (extra != null) foreach (var x in extra.Where(x => (string)x[0] == id)) ch.Add(new KeyValuePair<DateTime, string>((DateTime)x[1], (string)x[2]));
+                ch = ch.OrderBy(x => x.Key).ToList();
+                var before = ch.LastOrDefault(x => x.Key < start); var first = before.Value ?? Calm(id);
+                var l = new List<object> { new Dictionary<string, object> { { "entity_id", id }, { "state", first }, { "last_changed", Iso(start) } } };
+                foreach (var x in ch.Where(x => x.Key >= start && x.Key <= end)) l.Add(new Dictionary<string, object> { { "state", x.Value }, { "last_changed", Iso(x.Key) } });
+                outer.Add(l);
+            }
+            return new System.Web.Script.Serialization.JavaScriptSerializer { MaxJsonLength = 32 * 1024 * 1024 }.Serialize(outer);
         }
         public static List<Entity> Entities(DateTime now) { var l = new List<Entity>(); foreach (var d in States(now)) l.Add(Entity.From(d)); return l; }
         // a week of water intake (oz) for the 7-day average

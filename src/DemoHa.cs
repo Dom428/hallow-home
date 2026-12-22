@@ -3,7 +3,7 @@
 //     and "cameras" are FakeData's; nothing reaches a real device, account or Home Assistant, and no alerts are sent.
 //   * the tests (tests\HomeTests.cs), which drive the real client against it.
 // It speaks the documented APIs Hallow Home uses: REST (/api/, /api/config, /api/states, /api/services [GET and POST],
-// /api/template, /api/camera_proxy[_stream]/<camera>), the WebSocket API (auth, subscribe_events, state_changed), and
+// /api/template, /api/camera_proxy[_stream]/<camera>, 1.4: /api/history/period/<start> and /api/image_proxy/<image>), the WebSocket API (auth, subscribe_events, state_changed), and
 // /manifest.json (what the wizard's "Test connection" looks for). Cameras are MJPEG streams of generated frames.
 // docker-wyze-bridge stand-ins: two more localhost ports like the bridge's MediaMTX players - WebRTC (/<camera>/) and HLS
 // (/<camera>/ and /<camera>/index.m3u8). Their pages play the generated frames (no audio). They stand in for the real players'
@@ -35,6 +35,9 @@ namespace HallowHome
         public bool Jam; public int StreamsOpened, Requests, Unauthorized;
         public bool ScheduleServices = true, OfferHls = true, OfferWebRtc = true;   // what this "Home Assistant" / "bridge" offers
         public int FailStreams, FailPlayers;                                         // the next N camera streams / player pages fail (503)
+        public int HistoryRequests, ImageRequests, FailHistory; public string LastHistoryQuery;   // 1.4: the camera timeline's requests
+        readonly List<object[]> live = new List<object[]>();
+        List<object[]> LiveChanges() { lock (live) return live.ToList(); }
         public int OpenStreams { get { return openStreams; } }
         int openStreams, nextPlan = 200;
         readonly JavaScriptSerializer js = new JavaScriptSerializer();
@@ -76,6 +79,7 @@ namespace HallowHome
                 states.TryGetValue(id, out old);
                 nu = new Dictionary<string, object>(old ?? new Dictionary<string, object> { { "entity_id", id }, { "attributes", new Dictionary<string, object> { { "friendly_name", id } } } });
                 nu["state"] = state; nu["last_changed"] = Iso(DateTime.Now); nu["last_updated"] = Iso(DateTime.Now);
+                lock (live) { live.Add(new object[] { id, DateTime.Now, state }); if (live.Count > 2000) live.RemoveAt(0); }   // 1.4: for the history API
                 if (attr != null) { var a = new Dictionary<string, object>((Dictionary<string, object>)nu["attributes"]); a[attr] = value; nu["attributes"] = a; }
                 states[id] = nu;
             }
@@ -137,6 +141,25 @@ namespace HallowHome
                 }
                 else Effect(parts[0] + "." + parts[1], eid as string, d);
                 Json(res, 200, new object[0]); return;
+            }
+            // 1.4: the history API (the camera timeline) and an image entity's picture
+            if (path.StartsWith("/api/history/period/") && req.HttpMethod == "GET")
+            {
+                Interlocked.Increment(ref HistoryRequests); LastHistoryQuery = req.RawUrl;
+                var ids = (req.QueryString["filter_entity_id"] ?? "").Split(new[] { ',' }, StringSplitOptions.RemoveEmptyEntries);
+                DateTime start, end;
+                if (ids.Length == 0) { Json(res, 400, new Dictionary<string, object> { { "message", "filter_entity_id is missing" } }); return; }
+                if (!DateTime.TryParse(Uri.UnescapeDataString(path.Substring(20)), CultureInfo.InvariantCulture, DateTimeStyles.AdjustToUniversal, out start)) { Json(res, 400, new Dictionary<string, object> { { "message", "Invalid datetime" } }); return; }
+                var et = req.QueryString["end_time"];
+                if (et == null || !DateTime.TryParse(et, CultureInfo.InvariantCulture, DateTimeStyles.AdjustToUniversal, out end)) end = DateTime.UtcNow;
+                if (FailHistory > 0) { Interlocked.Decrement(ref FailHistory); Json(res, 500, new Dictionary<string, object> { { "message", "recorder busy" } }); return; }
+                Send(res, 200, "application/json", Encoding.UTF8.GetBytes(FakeData.HistoryJson(DateTime.Now, start.ToLocalTime(), end.ToLocalTime(), ids, LiveChanges()))); return;
+            }
+            if (path.StartsWith("/api/image_proxy/"))
+            {
+                var id = path.Substring(17); Interlocked.Increment(ref ImageRequests);
+                if (!id.StartsWith("image.") || State(id) == null) { Json(res, 404, new Dictionary<string, object> { { "message", "not found" } }); return; }
+                Send(res, 200, "image/jpeg", FakeFrames.Jpeg(id, 3)); return;
             }
             if (path.StartsWith("/api/camera_proxy_stream/")) { Stream(ctx, path.Substring(25)); return; }
             if (path.StartsWith("/api/camera_proxy/"))

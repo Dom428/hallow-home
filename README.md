@@ -24,6 +24,26 @@ included: [NAS-SETUP.md](NAS-SETUP.md) shows the Docker setup, and since 1.2 the
 - **Alerts and automations only run while Hallow Home runs** (it can start with Windows, in the tray). For anything that must work
   with the PC off, make an automation in Home Assistant itself.
 
+## What's new in 1.4
+
+- **Camera timeline**: open a camera and see what happened - **today, the last 24 hours or 7 days**, newest first, by day:
+  the time, what it was (**motion**, **person seen**, **doorbell rang**, **camera offline**) and **how long** ("1 min 35 s",
+  "6 min so far" while it's still going). It reads Home Assistant's **history API** for the camera's own motion / person /
+  doorbell sensors (found by name - `binary_sensor.front_door_motion` goes with `camera.front_door` - or picked with
+  *Change…*) and the camera's own offline times. Fetched when the page opens, kept, and refreshed while it's open (every
+  minute; every 5 minutes for 7 days; soon after one of its sensors changes; never more than every 15 s, never while the
+  window is hidden or a game runs).
+  **Pictures, honestly**: Home Assistant doesn't keep a picture per event, and a camera's picture can only be fetched for
+  *now*, not for a past moment - so events have no picture and Hallow Home never makes one up. The one exception: if an
+  integration keeps "the last event's picture" as an image entity named like the camera, that picture is shown on the event it
+  belongs to (taken within 90 s of it).
+- **"Away" from other Hallow apps**: the pipe's `away on|off|auto [from <app>]` lets Hallow Places (through Hub or Remote),
+  Hub or Remote say whether anyone's home. Their word wins until they say `auto` (back to Home Assistant's person entities
+  / "I'm away", exactly as before) or you flip "I'm away" yourself. The Alerts page says who decided it, with *Back to
+  automatic*; status.json adds `awaySource`, `awayMode`, `awayBy` and `awaySince`. Nothing changes until an app uses it.
+
+![A camera's timeline (made-up events)](docs/camera-timeline.png)
+
 ## What's new in 1.3.2
 
 - Update prompts show the full version number (e.g. v1.4.1).
@@ -79,7 +99,8 @@ included: [NAS-SETUP.md](NAS-SETUP.md) shows the Docker setup, and since 1.2 the
 - **Cameras**: a live 2×2 / 3×3 grid from Home Assistant's camera proxy (MJPEG; the token stays in a header, never in a URL) or
   docker-wyze-bridge's WebRTC / HLS players, only while the page is open and visible, never while you play. Click one for the big
   view, **full screen**, a **snapshot** (saved to Pictures\Hallow Home) and **sound** (muted until you unmute it). **Recordings**: set the folder where the bridge
-  or HA records on the NAS and the newest files are listed (Hallow Home never records or deletes anything).
+  or HA records on the NAS and the newest files are listed (Hallow Home never records or deletes anything). **Timeline** (1.4): each
+  camera's motion, people, doorbell rings and offline times for today / 24 h / 7 days, from Home Assistant's history.
 
   ![Cameras (made-up pictures)](docs/cameras.png)
 - **Smart alerts**, to this PC (Hallow Hub's notification or the tray), a **Discord webhook** and/or an **ntfy** topic you set
@@ -90,7 +111,7 @@ included: [NAS-SETUP.md](NAS-SETUP.md) shows the Docker setup, and since 1.2 the
     **water intake unusually low today** compared with your cat's own last 7 days for this time of day (a health hint - **not medical
     advice**; call your vet if you're worried).
   - **Camera offline** (for 5 minutes), **motion while away** (off by default; "away" = everyone's HA person entity is away, or
-    "I'm away" in the app - Hallow Places can tell it later).
+    "I'm away" in the app - or, since 1.4, what Hallow Places / Hub / Remote said over the pipe).
   - **De-duplicated** (one message when it starts, not every check; it can come back only after being fixed for 10 minutes),
     **quiet hours** (held, sent when they end if still true), **pause for 1 hour**, and **quiet during games**: the PC never pops
     anything up while Delta Force, Discovery or a game Hallow Hub sees is running; your phone still gets alerts unless you choose
@@ -134,8 +155,13 @@ Windows 11; Hallow Home never downloads it).
 ## Hallow family link
 
 - Pipe `HallowFamily.Home.<user>` / `HallowHome.exe --cmd <line>`: `ping`, `status` (counts and alert flags only - no camera URLs,
-  addresses or tokens), `feed <portions> confirm` (without `confirm` nothing is dispensed), `away on|off`, `open [page]`, `menu`,
-  `invoke <id>`, `quit`.
+  addresses or tokens), `feed <portions> confirm` (without `confirm` nothing is dispensed), `away on|off|auto [from <app>]`,
+  `open [page]`, `menu`, `invoke <id>`, `quit`.
+- Since 1.4 `away on|off [from Places]` is another app's word on who's home: it wins over Home Assistant's person entities and
+  "I'm away" until that app sends `away auto` (or you use "I'm away" in Hallow Home). It's remembered across restarts. The
+  reply is what it is now (`ok away` / `ok home`). status.json: `away` (true / false, as before), `awaySource` (`pipe`,
+  `switch`, `people` or `none` - what decided it), `awayMode` (`on`, `off` or `auto`), `awayBy` (the name after `from`, or
+  null) and `awaySince`.
 - `%APPDATA%\HallowHome\status.json` for apps that only read; Hallow Hub's tray lists it (generic host), Hallow Remote shows it on
   the phone.
 - Since 1.1 the `feeder` block also carries the **Feed now range**: `minPortions`, `maxPortions`, `gramsPerPortion` and
@@ -153,6 +179,9 @@ confirm and its portion range, every alert rule (the jam and the low-intake chec
 loading the fake stream, token encryption and the pipe. Since 1.2 also: the setup wizard against the stand-in, the compose
 snippet, the grid / paging / pause when hidden / reconnect with back-off, the bridge's WebRTC / HLS player stand-ins in WebView2
 (off-screen and **muted** - `--mute-audio` and `IsMuted` before navigating), full screen, the schedule through its Petlibro services
-with the confirm (and the read-only case), the reminders, Demo mode and "45%" in every text. The suite has a 5-minute kill
+with the confirm (and the read-only case), the reminders, Demo mode and "45%" in every text. Since 1.4: the camera timeline on
+made-up history JSON (sensor matching, on / off / unavailable / still going, doorbell presses, the kept picture only on its own
+event, the cache and refresh limits) and the camera page against the stand-in's history API, and `away on|off|auto` over the
+pipe of a test copy. The suite has a 5-minute kill
 timeout. `HallowHome.exe --snap <folder>` renders every page in light
 and dark with made-up devices. Icons: Font Awesome Free (CC BY 4.0). WebView2 SDK: Microsoft (see WebView2-LICENSE.txt).

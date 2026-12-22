@@ -44,8 +44,8 @@ namespace HallowHome.Tests
             try
             {
                 Parsing(); PortionTests(); MappingTests(); Overrides(); Readers(); JamTests(); RuleTests(); IntakeTests(); DeskTests(); AutomationTests(); SecretTests(); LockTests(); MjpegTests(); ModeTests(); Misc();
-                SettingsMigration(); ComposeTests(); ScheduleUnitTests(); ReminderTests(); StreamUnitTests(); PercentTexts();
-                using (var ha = new FakeHa()) { ClientTests(ha); SenderTests(); WizardTests(ha); GridTest(app, ha); CameraTests(app, ha); ScheduleTests(app, ha); PlayerTests(app, ha); DemoModeTests(app); PipeAndApp(ha); }
+                SettingsMigration(); ComposeTests(); ScheduleUnitTests(); ReminderTests(); StreamUnitTests(); PercentTexts(); TimelineUnitTests(); AwayUnitTests();
+                using (var ha = new FakeHa()) { ClientTests(ha); SenderTests(); WizardTests(ha); GridTest(app, ha); CameraTests(app, ha); ScheduleTests(app, ha); PlayerTests(app, ha); TimelineAppTests(app, ha); DemoModeTests(app); PipeAndApp(ha); }
             }
             catch (Exception e) { fail++; Console.WriteLine("FAIL exception: " + e); }
             try { if (Directory.Exists(Dir)) Directory.Delete(Dir, true); } catch { }
@@ -506,7 +506,7 @@ namespace HallowHome.Tests
                 Ok(Cmd(exe, dir, "test-connect " + ha.Url + " " + ha.Token) == "ok", "address and token saved");
                 r = Until(exe, dir, "\"live\":true", 12000);
                 Ok(r.Contains("\"connected\":true") && r.Contains("\"live\":true") && r.Contains("\"cameras\":5") && r.Contains("\"camerasOnline\":4"), "connected, live updates on, 5 cameras (4 online)");
-                foreach (var k in new[] { "feeder", "fountain", "lock", "alerts", "alertFlags", "away", "quiet", "game", "lastCrash", "nextFeed", "todayMeals", "waterLow", "pumpOn", "intakeToday" }) Ok(r.Contains("\"" + k + "\":"), "status has \"" + k + "\"");
+                foreach (var k in new[] { "feeder", "fountain", "lock", "alerts", "alertFlags", "away", "quiet", "game", "lastCrash", "nextFeed", "todayMeals", "waterLow", "pumpOn", "intakeToday", "awaySource", "awayMode", "awayBy", "awaySince" }) Ok(r.Contains("\"" + k + "\":"), "status has \"" + k + "\"");
                 var sj = ReadShared(Path.Combine(dir, "status.json"));
                 Ok(!r.Contains(ha.Token) && !sj.Contains(ha.Token) && !r.Contains("localhost") && !sj.Contains("localhost") && !r.Contains("camera_proxy") && !sj.Contains("http"), "status / status.json carry no token, address or camera URL");
                 Ok(!File.ReadAllText(Path.Combine(dir, "settings.json")).Contains(ha.Token) && !Encoding.UTF8.GetString(File.ReadAllBytes(Path.Combine(dir, "secrets.dat"))).Contains("fake-ha-token"), "the token is only in secrets.dat, encrypted");
@@ -569,6 +569,24 @@ namespace HallowHome.Tests
                 // the rest of the pipe
                 r = Cmd(exe, dir, "menu"); Ok(r.StartsWith("ok {\"app\":\"Home\",\"items\":[") && r.Contains("\"id\":\"feed\"") && r.Contains("\"id\":\"cameras\"") && r.Contains("\"id\":\"snooze\""), "menu (Hub 2.13+ lists any app answering it)");
                 Ok(Cmd(exe, dir, "away on") == "ok away" && Cmd(exe, dir, "status").Contains("\"away\":true") && Cmd(exe, dir, "away off") == "ok home", "away on / off");
+                // 1.4: away from Hallow Places (or Hub / Remote): on | off | auto, with who said it; status says what decided it
+                Ok(Cmd(exe, dir, "away auto") == "ok home", "away auto: back to automatic (someone's person entity is home)");
+                r = Cmd(exe, dir, "status");
+                Ok(r.Contains("\"away\":false") && r.Contains("\"awaySource\":\"people\"") && r.Contains("\"awayMode\":\"auto\"") && r.Contains("\"awayBy\":null") && r.Contains("\"awaySince\":null"), "automatic: decided by HA's person entities (as before)");
+                Ok(Cmd(exe, dir, "away on from Places") == "ok away", "away on from Places");
+                r = Cmd(exe, dir, "status"); var sj2 = ReadShared(Path.Combine(dir, "status.json"));
+                Ok(r.Contains("\"away\":true") && r.Contains("\"awaySource\":\"pipe\"") && r.Contains("\"awayMode\":\"on\"") && r.Contains("\"awayBy\":\"Places\"") && Regex.IsMatch(r, "\"awaySince\":\"\\d{4}-\\d\\d-\\d\\dT"), "status: away, from the pipe, by Places, since when");
+                Ok(sj2.Contains("\"awayBy\":\"Places\"") && sj2.Contains("\"awaySource\":\"pipe\""), "status.json says it too");
+                Ok(File.ReadAllText(Path.Combine(dir, "settings.json")).Contains("\"AwayOverride\":\"on\""), "remembered across a restart (settings.json)");
+                ha.Set("person.sam", "home"); Thread.Sleep(800);
+                Ok(Cmd(exe, dir, "status").Contains("\"away\":true"), "Places' word wins over the person entity being home");
+                Ok(Cmd(exe, dir, "away off from Places") == "ok home" && Cmd(exe, dir, "status").Contains("\"awayMode\":\"off\""), "away off from Places: home");
+                Ok(Cmd(exe, dir, "away sideways").StartsWith("error use: away on|off|auto") && Cmd(exe, dir, "away on from a;b").StartsWith("error the name after") && Cmd(exe, dir, "away").StartsWith("error use:"), "junk refused");
+                Ok(Cmd(exe, dir, "status").Contains("\"awayMode\":\"off\""), "...and changes nothing");
+                Ok(Cmd(exe, dir, "away auto") == "ok home" && Cmd(exe, dir, "status").Contains("\"awaySource\":\"people\""), "away auto: Home Assistant decides again");
+                Ok(Cmd(exe, dir, "away on") == "ok away" && Cmd(exe, dir, "status").Contains("\"awayBy\":null") && Cmd(exe, dir, "invoke away") == "ok" && Cmd(exe, dir, "status").Contains("\"awayMode\":\"auto\""), "without a name it's \"another Hallow app\"; the tray menu's \"I'm away\" (your own click) ends it");
+                Cmd(exe, dir, "invoke away");   // the switch back off
+                Ok(Cmd(exe, dir, "status").Contains("\"away\":false") && Cmd(exe, dir, "status").Contains("\"awaySource\":\"people\""), "switch off again: automatic, home");
                 Ok(Cmd(exe, dir, "open pets") == "ok" && Cmd(exe, dir, "open nowhere").StartsWith("error"), "open <page>");
                 Ok(Cmd(exe, dir, "invoke nothing") == "error unknown item" && Cmd(exe, dir, "frobnicate") == "error unknown command" && Cmd(exe, dir, "unlock").StartsWith("error unknown command"), "unknown item / command; there is no unlock over the pipe");
                 Ok(Cmd(exe, dir, "test-autostart on") == "ok True" && Cmd(exe, dir, "test-autostart off") == "ok False", "Start with Windows (test file, never the real Run key)");
