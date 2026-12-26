@@ -3,6 +3,9 @@ HALLOW HOME - your smart-home and pet devices through Home Assistant
 One private app for a Petlibro feeder and fountain, Wyze cameras and an honest Wyze Lock Bolt card,
 with smarter alerts. Home Assistant runs on your NAS and is NOT included - see NAS-SETUP.md.
 
+WHAT'S NEW IN 1.5
+- Switches, tabs and option buttons work for screen readers and other accessibility tools (before, they only looked switched: nothing was saved).
+
 WHAT'S NEW IN 1.4
 - Camera timeline: open a camera to see what happened today, in the last 24 hours or the last 7 days -
   motion, a person seen, the doorbell, the camera going offline - with the time and how long, newest

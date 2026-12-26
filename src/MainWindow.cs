@@ -72,7 +72,7 @@ namespace HallowHome
             foreach (var id in new[] { "setup", "settings" })
             {
                 var p = Pages.First(x => x[0] == id); var pid = id;
-                var b = new ToggleButton { Style = Ui.S("Ghost"), Content = p[1], Tag = "icon", ToolTip = p[1], Width = 36, Height = 36, Padding = new Thickness(0), Margin = new Thickness(2, 0, 0, 0) };
+                var b = new SwitchToggle { Style = Ui.S("Ghost"), Content = p[1], Tag = "icon", ToolTip = p[1], Width = 36, Height = 36, Padding = new Thickness(0), Margin = new Thickness(2, 0, 0, 0) };
                 b.Click += (s, e) => Show(pid);
                 right.Children.Add(b); nav[id] = b;
             }
@@ -81,7 +81,7 @@ namespace HallowHome
             foreach (var p in Pages.Where(x => x[0] != "setup" && x[0] != "settings"))
             {
                 var id = p[0];
-                var b = new ToggleButton { Style = Ui.S("Tab"), Content = p[1] };
+                var b = new SwitchToggle { Style = Ui.S("Tab"), Content = p[1] };
                 b.Click += (s, e) => Show(id);
                 tabs.Children.Add(b); nav[id] = b;
             }
@@ -199,7 +199,7 @@ namespace HallowHome
         }
         ToggleButton Chip(string label, bool on, Action click)
         {
-            var t = new ToggleButton { Content = label, Style = Ui.S("Pill"), Margin = new Thickness(0, 0, 4, 6), IsChecked = on };
+            var t = new SwitchToggle { Content = label, Style = Ui.S("Pill"), Margin = new Thickness(0, 0, 4, 6), IsChecked = on };
             t.Click += (s, e) => click(); return t;
         }
         static WrapPanel Wrap(params UIElement[] items)

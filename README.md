@@ -24,6 +24,10 @@ included: [NAS-SETUP.md](NAS-SETUP.md) shows the Docker setup, and since 1.2 the
 - **Alerts and automations only run while Hallow Home runs** (it can start with Windows, in the tray). For anything that must work
   with the PC off, make an automation in Home Assistant itself.
 
+## What's new in 1.5
+
+- **Switches, tabs and option buttons work for screen readers and other accessibility tools** (before, they only looked switched: nothing was saved).
+
 ## What's new in 1.4
 
 - **Camera timeline**: open a camera and see what happened - **today, the last 24 hours or 7 days**, newest first, by day:

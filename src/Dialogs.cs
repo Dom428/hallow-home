@@ -65,7 +65,7 @@ namespace HallowHome
             };
             for (int i = min; i <= max; i++)
             {
-                var n = i; var t = new System.Windows.Controls.Primitives.ToggleButton { Content = i.ToString(), Tag = i, Style = Ui.S("Chip"), Margin = new Thickness(0, 0, 6, 6), MinWidth = 38 };
+                var n = i; var t = new SwitchToggle { Content = i.ToString(), Tag = i, Style = Ui.S("Chip"), Margin = new Thickness(0, 0, 6, 6), MinWidth = 38 };
                 t.Click += (s, e) => { pick = n; refresh(); }; chips.Children.Add(t);
             }
             sp.Children.Add(chips); sp.Children.Add(grams);
@@ -93,7 +93,7 @@ namespace HallowHome
             Action refresh = null;
             for (int i = 1; i <= Math.Max(6, Math.Max(portions, c.S.MaxPortions)); i++)
             {
-                var n = i; var t = new System.Windows.Controls.Primitives.ToggleButton { Content = i.ToString(), Tag = i, Style = Ui.S("Chip"), Margin = new Thickness(0, 0, 6, 6), MinWidth = 38 };
+                var n = i; var t = new SwitchToggle { Content = i.ToString(), Tag = i, Style = Ui.S("Chip"), Margin = new Thickness(0, 0, 6, 6), MinWidth = 38 };
                 t.Click += (s, e) => { portions = n; refresh(); }; chips.Children.Add(t);
             }
             sp.Children.Add(Ui.Muted("Portions", 12, 0)); sp.Children.Add(chips); sp.Children.Add(grams);
@@ -101,7 +101,7 @@ namespace HallowHome
             var dayChips = new WrapPanel { Margin = new Thickness(0, 10, 0, 0) };
             for (int d = 1; d <= 7; d++)
             {
-                var dd = d; var t = new System.Windows.Controls.Primitives.ToggleButton { Content = FeedPlan.DayNames[d - 1], Tag = d, Style = Ui.S("Chip"), Margin = new Thickness(0, 0, 6, 6), MinWidth = 46 };
+                var dd = d; var t = new SwitchToggle { Content = FeedPlan.DayNames[d - 1], Tag = d, Style = Ui.S("Chip"), Margin = new Thickness(0, 0, 6, 6), MinWidth = 46 };
                 t.Click += (s, e) => { if (days.Contains(dd)) days.Remove(dd); else days.Add(dd); refresh(); }; dayChips.Children.Add(t);
             }
             sp.Children.Add(Ui.Muted("Days", 12, 0)); sp.Children.Add(dayChips);
