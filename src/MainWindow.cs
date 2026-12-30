@@ -1,6 +1,6 @@
-﻿// Hallow Home main window (1.3, the modern Hallow look): page tabs on top (Dashboard, Pets, Cameras, Lock, Alerts, Automations,
-// Devices), Setup and Settings as the two icon buttons on the right, the open page, and a slim status line. Pages are rebuilt when
-// the Controller says something changed (camera tiles keep streaming).
+﻿// Hallow Home main window (1.6, the Graphite look): the pages as icons in a slim bar on the left (Dashboard, Pets, Cameras, Lock, Alerts,
+// Automations, Devices, with Setup and Settings at the bottom), the open page, and a slim status line. Pages are rebuilt when the
+// Controller says something changed (camera tiles keep streaming).
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
@@ -20,8 +20,8 @@ namespace HallowHome
     {
         readonly Controller c;
         string page = "dashboard", camera;
-        readonly Dictionary<string, ToggleButton> nav = new Dictionary<string, ToggleButton>();
-        Border content; TextBlock sayText, meter; Button updateBtn; DispatcherTimer sayTimer, rebuildTimer;
+        readonly Dictionary<string, RailButton> nav = new Dictionary<string, RailButton>();
+        Border content; Rail rail; TextBlock sayText, meter; Button updateBtn; DispatcherTimer sayTimer, rebuildTimer;
         public bool Exiting;
         public static readonly string[][] Pages = {
             new[] { "dashboard", "Dashboard", "house" }, new[] { "setup", "Setup", "wand-magic-sparkles" }, new[] { "pets", "Pets", "paw" }, new[] { "cameras", "Cameras", "video" }, new[] { "lock", "Lock", "lock" },
@@ -60,44 +60,30 @@ namespace HallowHome
         {
             Ui.Restyle(this); Ui.TitleBar(this);
             var root = new DockPanel();
-            // the top bar: the name, the page tabs, and on the right an update (when there is one), Setup and Settings
-            var top = new DockPanel { Height = 56 };
-            var logo = Ui.Header("HOME", 16); logo.Margin = new Thickness(20, 0, 16, 0); logo.VerticalAlignment = VerticalAlignment.Center; logo.ToolTip = "Pets, cameras and more, through your smart-home hub";
-            DockPanel.SetDock(logo, Dock.Left); top.Children.Add(logo);
+            // 1.6 (the Graphite look): the pages as icons in a slim bar on the left (Rail.cs), Setup and Settings at its bottom
+            ImageSource logo = null; try { logo = Ui.AppIcon(); } catch { }
+            rail = new Rail(logo, "Hallow Home - pets, cameras and more, through your smart-home hub"); DockPanel.SetDock(rail, Dock.Left); root.Children.Add(rail);
             nav.Clear();
-            var right = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(8, 0, 14, 0) };
-            updateBtn = Ui.Btn("Update", () => c.InstallUpdate(), true); updateBtn.Visibility = c.PendingUpdate == null ? Visibility.Collapsed : Visibility.Visible; updateBtn.Margin = new Thickness(0, 0, 8, 0);
-            if (c.PendingUpdate != null) updateBtn.Content = "Update to v" + Updater.Ver(c.PendingUpdate.Version);
-            right.Children.Add(updateBtn);
-            foreach (var id in new[] { "setup", "settings" })
+            foreach (var p in Pages)
             {
-                var p = Pages.First(x => x[0] == id); var pid = id;
-                var b = new SwitchToggle { Style = Ui.S("Ghost"), Content = p[1], Tag = "icon", ToolTip = p[1], Width = 36, Height = 36, Padding = new Thickness(0), Margin = new Thickness(2, 0, 0, 0) };
-                b.Click += (s, e) => Show(pid);
-                right.Children.Add(b); nav[id] = b;
-            }
-            DockPanel.SetDock(right, Dock.Right); top.Children.Add(right);
-            var tabs = new StackPanel { Orientation = Orientation.Horizontal, ClipToBounds = true };
-            foreach (var p in Pages.Where(x => x[0] != "setup" && x[0] != "settings"))
-            {
-                var id = p[0];
-                var b = new SwitchToggle { Style = Ui.S("Tab"), Content = p[1] };
+                var id = p[0]; var b = new RailButton(p[1], p[2], p[1]);
                 b.Click += (s, e) => Show(id);
-                tabs.Children.Add(b); nav[id] = b;
+                if (id == "setup" || id == "settings") rail.End.Children.Add(b); else rail.Pages.Children.Add(b);
+                nav[id] = b;
             }
-            top.Children.Add(tabs);
-            var topWrap = new Border { Child = top, BorderBrush = Ui.R("LineDim"), BorderThickness = new Thickness(0, 0, 0, 1) };
-            DockPanel.SetDock(topWrap, Dock.Top); root.Children.Add(topWrap);
-            // the slim status line: what just happened on the left, the connection on the right
-            var bar = new DockPanel { Height = 28 };
-            var ver = Ui.Muted("v" + Program.Version, 11, 0); ver.Foreground = Ui.R("Faint"); ver.VerticalAlignment = VerticalAlignment.Center; ver.Margin = new Thickness(14, 0, 16, 0);
+            // the slim status line: what just happened on the left, the connection and an update (when there is one) on the right
+            var bar = new DockPanel { Height = 34 };
+            updateBtn = Ui.Btn("Update", () => c.InstallUpdate(), true); updateBtn.Visibility = c.PendingUpdate == null ? Visibility.Collapsed : Visibility.Visible; updateBtn.Margin = new Thickness(0, 0, 14, 0);
+            updateBtn.MinHeight = 0; updateBtn.Height = 26; updateBtn.Padding = new Thickness(12, 0, 12, 0); updateBtn.VerticalAlignment = VerticalAlignment.Center;
+            if (c.PendingUpdate != null) updateBtn.Content = "Update to v" + Updater.Ver(c.PendingUpdate.Version);
+            DockPanel.SetDock(updateBtn, Dock.Right); bar.Children.Add(updateBtn);
+            var ver = Ui.Muted("v" + Program.Version, 11, 0); ver.VerticalAlignment = VerticalAlignment.Center; ver.Margin = new Thickness(14, 0, 16, 0);
             DockPanel.SetDock(ver, Dock.Right); bar.Children.Add(ver);
             meter = new TextBlock { FontSize = 11, Foreground = Ui.R("Muted"), VerticalAlignment = VerticalAlignment.Center };
             DockPanel.SetDock(meter, Dock.Right); bar.Children.Add(meter);
-            sayText = new TextBlock { FontSize = 11.5, Foreground = Ui.R("TextSoft"), VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(20, 0, 12, 0), TextTrimming = TextTrimming.CharacterEllipsis };
+            sayText = new TextBlock { FontSize = 11.5, Foreground = Ui.R("TextSoft"), VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(24, 0, 12, 0), TextTrimming = TextTrimming.CharacterEllipsis };
             bar.Children.Add(sayText);
-            var barWrap = new Border { BorderBrush = Ui.R("LineDim"), BorderThickness = new Thickness(0, 1, 0, 0), Child = bar };
-            DockPanel.SetDock(barWrap, Dock.Bottom); root.Children.Add(barWrap);
+            DockPanel.SetDock(bar, Dock.Bottom); root.Children.Add(bar);
             content = new Border(); root.Children.Add(content);
             Content = root;
             Show(page);
@@ -154,6 +140,7 @@ namespace HallowHome
         void UpdateMeter()
         {
             if (meter == null) return;
+            RailButton al; if (nav.TryGetValue("alerts", out al)) { var n = RailButton.Count(c.Active.Count); al.Badge = n; al.ToolTip = n == "" ? "Alerts" : "Alerts (" + n + " to look at)"; }
             var st = c.Connected ? (c.Live ? "Hub · live" : "Hub · polling") : c.Connecting ? "Connecting" : c.Configured ? "Not connected" : "Not set up";
             meter.Text = st + "  ·  " + c.Entities.Count + " entities  ·  " + (c.Active.Count == 0 ? "all fine" : c.Active.Count + " alert" + (c.Active.Count == 1 ? "" : "s")) + (c.Game != null ? "  ·  game: quiet" : "");
         }
@@ -211,7 +198,7 @@ namespace HallowHome
         static FrameworkElement Bar(double? pct, string color, double width = 160)
         {
             var g = new Grid { Width = width, Height = 8, VerticalAlignment = VerticalAlignment.Center, HorizontalAlignment = HorizontalAlignment.Left };
-            g.Children.Add(new Border { Background = Ui.R("LineDim"), CornerRadius = new CornerRadius(4) });
+            g.Children.Add(new Border { Background = Ui.R("TileBg"), CornerRadius = new CornerRadius(4) });
             if (pct != null) g.Children.Add(new Border { Background = Ui.R(color), CornerRadius = new CornerRadius(4), Width = Math.Max(4, width * Math.Min(100, Math.Max(0, pct.Value)) / 100.0), HorizontalAlignment = HorizontalAlignment.Left });
             return g;
         }
@@ -220,7 +207,7 @@ namespace HallowHome
         {
             var d = new DockPanel { Margin = new Thickness(0, 0, 0, 14) };
             var ic = Icons.Make(icon, 16, Ui.R(iconColor ?? "TextSoft")); ic.HorizontalAlignment = HorizontalAlignment.Center; ic.VerticalAlignment = VerticalAlignment.Center;
-            var tile = new Border { Width = 36, Height = 36, CornerRadius = new CornerRadius(8), Background = Ui.R("PanelHi"), Child = ic, Margin = new Thickness(0, 0, 12, 0), VerticalAlignment = VerticalAlignment.Top };
+            var tile = new Border { Width = 36, Height = 36, CornerRadius = new CornerRadius(12), Background = Ui.R("PanelHi"), Child = ic, Margin = new Thickness(0, 0, 12, 0), VerticalAlignment = VerticalAlignment.Top };
             d.Children.Add(tile);
             if (dotColor != null)
             {
@@ -282,7 +269,7 @@ namespace HallowHome
             {
                 g.Children.Add(new StackPanel { VerticalAlignment = VerticalAlignment.Center, HorizontalAlignment = HorizontalAlignment.Center, Children = {
                     new TextBlock { Text = "Offline", Foreground = Brushes.White, FontSize = 15, FontWeight = FontWeights.SemiBold, HorizontalAlignment = HorizontalAlignment.Center },
-                    new TextBlock { Text = "since " + Fmt.Clock(cam.Changed, c.Now()), Foreground = new SolidColorBrush(Color.FromRgb(190, 190, 200)), FontSize = 12, HorizontalAlignment = HorizontalAlignment.Center } } });
+                    new TextBlock { Text = "since " + Fmt.Clock(cam.Changed, c.Now()), Foreground = new SolidColorBrush(Color.FromRgb(190, 193, 200)), FontSize = 12, HorizontalAlignment = HorizontalAlignment.Center } } });
             }
             else if (Snap.On)
             {
@@ -321,16 +308,16 @@ namespace HallowHome
                 // a browser control always draws on top (WPF's airspace rule): the name and the click target go in a bar under it
                 g.Children.Remove(label); g.Height = Math.Max(60, height - 26);
                 var dp = new DockPanel();
-                var cap = new DockPanel { Background = new SolidColorBrush(Color.FromRgb(16, 16, 20)), Height = 26 };
-                var src = new TextBlock { Text = (Streams.Label(c.StreamFor(cam, camera == null)) + (camera == null ? " · muted" : "")), Foreground = new SolidColorBrush(Color.FromRgb(190, 190, 200)), FontSize = 11, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 8, 0) };
+                var cap = new DockPanel { Background = new SolidColorBrush(Color.FromRgb(16, 17, 20)), Height = 26 };
+                var src = new TextBlock { Text = (Streams.Label(c.StreamFor(cam, camera == null)) + (camera == null ? " · muted" : "")), Foreground = new SolidColorBrush(Color.FromRgb(190, 193, 200)), FontSize = 11, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 8, 0) };
                 DockPanel.SetDock(src, Dock.Right); cap.Children.Add(src);
                 cap.Children.Add(new TextBlock { Text = cam.Label, Foreground = Brushes.White, FontSize = 12, FontWeight = FontWeights.SemiBold, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(8, 0, 0, 0) });
                 DockPanel.SetDock(cap, Dock.Bottom); dp.Children.Add(cap); dp.Children.Add(g); inner = dp;
             }
             // rounded corners, no frame: the picture is clipped to the card's shape
             var fe = (FrameworkElement)inner;
-            fe.SizeChanged += (s, e) => fe.Clip = new RectangleGeometry(new Rect(e.NewSize), 10, 10);
-            var b = new Border { Child = inner, CornerRadius = new CornerRadius(10), Background = Brushes.Black };
+            fe.SizeChanged += (s, e) => fe.Clip = new RectangleGeometry(new Rect(e.NewSize), 16, 16);
+            var b = new Border { Child = inner, CornerRadius = new CornerRadius(16), Background = Brushes.Black };
             if (click) { b.Cursor = System.Windows.Input.Cursors.Hand; b.ToolTip = "Open " + cam.Label; var id2 = cam.Id; b.MouseLeftButtonUp += (s, e) => ShowCamera(id2); }
             return b;
         }
@@ -682,7 +669,7 @@ namespace HallowHome
                 BitmapSource bmp = null; if (b != null) try { bmp = Mjpeg.Decode(b); } catch { }
                 if (bmp != null)
                 {
-                    var pic = new Border { Width = 96, Height = 54, CornerRadius = new CornerRadius(6), Margin = new Thickness(10, 0, 0, 0), Background = new ImageBrush(bmp) { Stretch = Stretch.UniformToFill }, ToolTip = "The picture your hub kept for this event" };
+                    var pic = new Border { Width = 96, Height = 54, CornerRadius = new CornerRadius(9), Margin = new Thickness(10, 0, 0, 0), Background = new ImageBrush(bmp) { Stretch = Stretch.UniformToFill }, ToolTip = "The picture your hub kept for this event" };
                     DockPanel.SetDock(pic, Dock.Right); d.Children.Add(pic);
                 }
             }
@@ -882,7 +869,7 @@ namespace HallowHome
         // a list row: no lines, a soft background under the mouse
         static Border HoverRow(UIElement child)
         {
-            var b = new Border { Child = child, Background = Brushes.Transparent, CornerRadius = new CornerRadius(8), Padding = new Thickness(10, 3, 4, 3), Margin = new Thickness(-10, 0, 0, 2) };
+            var b = new Border { Child = child, Background = Brushes.Transparent, CornerRadius = new CornerRadius(12), Padding = new Thickness(10, 3, 4, 3), Margin = new Thickness(-10, 0, 0, 2) };
             b.MouseEnter += (s, e) => b.Background = Ui.R("PanelHi"); b.MouseLeave += (s, e) => b.Background = Brushes.Transparent;
             return b;
         }

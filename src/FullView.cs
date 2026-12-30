@@ -22,7 +22,7 @@ namespace HallowHome
             if (fullScreen) { WindowStyle = WindowStyle.None; ResizeMode = ResizeMode.NoResize; WindowState = WindowState.Maximized; }
             else { Width = 960; Height = 600; }
             var root = new DockPanel();
-            var bar = new DockPanel { Background = new SolidColorBrush(Color.FromRgb(16, 16, 20)), Height = 44 };
+            var bar = new DockPanel { Background = new SolidColorBrush(Color.FromRgb(16, 17, 20)), Height = 44 };
             var buttons = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 10, 0) };
             buttons.Children.Add(Ui.Btn("Snapshot", () => c.Snapshot(Cam, Player, msg => status.Text = msg)));
             muteBtn = Ui.Btn("Unmute", ToggleMute); buttons.Children.Add(muteBtn);
@@ -30,8 +30,8 @@ namespace HallowHome
             DockPanel.SetDock(buttons, Dock.Right); bar.Children.Add(buttons);
             var name = new TextBlock { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(14, 0, 0, 0) };
             name.Inlines.Add(new System.Windows.Documents.Run(cam.Label) { FontSize = 15, FontWeight = FontWeights.SemiBold, Foreground = Brushes.White });
-            name.Inlines.Add(new System.Windows.Documents.Run("   " + Streams.Label(kind)) { FontSize = 12, Foreground = new SolidColorBrush(Color.FromRgb(190, 190, 200)) });
-            status = new TextBlock { FontSize = 12, Foreground = new SolidColorBrush(Color.FromRgb(190, 190, 200)), Margin = new Thickness(20, 0, 0, 0) };
+            name.Inlines.Add(new System.Windows.Documents.Run("   " + Streams.Label(kind)) { FontSize = 12, Foreground = new SolidColorBrush(Color.FromRgb(190, 193, 200)) });
+            status = new TextBlock { FontSize = 12, Foreground = new SolidColorBrush(Color.FromRgb(190, 193, 200)), Margin = new Thickness(20, 0, 0, 0) };
             name.Inlines.Add(new System.Windows.Documents.LineBreak()); name.Inlines.Add(new System.Windows.Documents.InlineUIContainer(status));
             bar.Children.Add(name);
             DockPanel.SetDock(bar, Dock.Top); root.Children.Add(bar);

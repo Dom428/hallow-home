@@ -3,6 +3,10 @@ HALLOW HOME - your smart-home and pet devices through Home Assistant
 One private app for a Petlibro feeder and fountain, Wyze cameras and an honest Wyze Lock Bolt card,
 with smarter alerts. Home Assistant runs on your NAS and is NOT included - see NAS-SETUP.md.
 
+WHAT'S NEW IN 1.6
+- A new look: neutral black or clean white, rounder corners, the pages as icons in a slim bar on the left
+  (hover for the name). Setup and Settings are at the bottom of the bar.
+
 WHAT'S NEW IN 1.5
 - Switches, tabs and option buttons work for screen readers and other accessibility tools (before, they only looked switched: nothing was saved).
 

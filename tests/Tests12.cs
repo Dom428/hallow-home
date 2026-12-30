@@ -311,6 +311,13 @@ namespace HallowHome.Tests
             c.Feed(1, true, null); Ok(Wait(() => { lock (demo.Calls) return demo.Calls.Count > n; }, 5000), "Feed now in the demo presses the made-up feeder's button only");
             var w = new MainWindow(c); w.Show("dashboard");
             Ok(All<TextBlock>(w).Any(t => t.Text != null && t.Text.StartsWith("Demo mode: made-up devices")), "every page says it's the demo");
+            // 1.6: the bar on the left - every page has an icon and a name, they all fit in the smallest window (620 high, less its title bar), and Alerts has its count
+            w.Show("lock"); var root = (FrameworkElement)w.Content; root.Measure(new Size(980, 580)); root.Arrange(new Rect(0, 0, 980, 580)); root.UpdateLayout(); Pump(50); root.UpdateLayout();
+            var rail = All<Rail>(w).Single(); rail.Fit(); root.UpdateLayout(); var rb = All<RailButton>(w).ToList(); var tops = rb.Select(b => b.TranslatePoint(new Point(0, 0), rail).Y).OrderBy(y => y).ToList();
+            Ok(rb.Count == MainWindow.Pages.Length && MainWindow.Pages.All(p => rb.Any(b => b.Icon != null && p[1].Equals(b.Content) && p[1] == System.Windows.Automation.AutomationProperties.GetName(b))), "the bar: every page has its icon and its name");
+            Ok(tops[0] >= 50 && Enumerable.Range(1, tops.Count - 1).All(i => tops[i] - tops[i - 1] >= rb[0].ActualHeight) && tops.Last() + rb[0].ActualHeight <= 580 && rb.All(b => b.ActualHeight >= 34), "...they all fit in the smallest window, none over another");
+            Ok(rb.Where(b => b.IsChecked == true).Select(b => (string)b.Content).SequenceEqual(new[] { "Lock" }) && rb.First(b => "Alerts".Equals(b.Content)).Badge == c.Active.Count.ToString(), "...only the open page is marked, and Alerts shows its count");
+            rb.First(b => "Settings".Equals(b.Content)).RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent)); Ok(rb.Where(b => b.IsChecked == true).Select(b => (string)b.Content).SequenceEqual(new[] { "Settings" }), "...a click opens that page");
             w.Show("setup"); Ok(All<Button>(w).Any(b => (b.Content as string) == "Leave Demo mode") && All<TextBox>(w).Any(t => t.Text.Contains("API_KEY=<REPLACE")), "the Setup page: Leave Demo mode, and the compose snippet");
             w.Close();
             c.SetDemo(false);

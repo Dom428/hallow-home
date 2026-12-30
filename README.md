@@ -24,6 +24,11 @@ included: [NAS-SETUP.md](NAS-SETUP.md) shows the Docker setup, and since 1.2 the
 - **Alerts and automations only run while Hallow Home runs** (it can start with Windows, in the tray). For anything that must work
   with the PC off, make an automation in Home Assistant itself.
 
+## What's new in 1.6
+
+- **A new look**: neutral black or clean white, rounder corners, the pages as icons in a slim bar on the left (hover for the name). Setup and
+  Settings are at the bottom of the bar, Alerts shows how many need a look, and an update is offered at the bottom right.
+
 ## What's new in 1.5
 
 - **Switches, tabs and option buttons work for screen readers and other accessibility tools** (before, they only looked switched: nothing was saved).
